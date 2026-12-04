@@ -1,2 +1,5 @@
-# Private development notes
-README.private.md
+# Local-only notes and localized instructions
+/.local/
+
+# Copilot workspace instructions
+.github/copilot-instructions.md
