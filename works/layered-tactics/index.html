@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="駒を重ねて戦う、2人対戦のオリジナル盤上ゲームです。">
+    <meta name="theme-color" content="#f5f3ed">
+    <title>積層陣 | Portfolio</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header class="project-header">
+      <a class="back-link" href="../../index.html#work">← 制作物一覧へ</a>
+      <span class="sample-label">LAYERED TACTICS</span>
+    </header>
+
+    <main class="game-page">
+      <section class="game-heading" aria-labelledby="game-title">
+        <div>
+          <p class="eyebrow">LOCAL TWO-PLAYER STRATEGY</p>
+          <h1 id="game-title">積層陣</h1>
+          <p class="subtitle">駒を重ね、道を切りひらく。</p>
+        </div>
+        <button class="restart-button" id="restart-button" type="button">最初から</button>
+      </section>
+
+      <section class="match-status" aria-label="対局状況">
+        <p id="turn-indicator">対局前</p>
+        <p id="game-message" aria-live="polite">2人で交互に操作します。</p>
+      </section>
+
+      <div class="game-layout">
+        <section class="board-section" aria-label="対局盤">
+          <table class="game-board" aria-label="9列9行のゲーム盤">
+            <thead>
+              <tr>
+                <th scope="col" class="corner-cell">段</th>
+              </tr>
+            </thead>
+            <tbody id="board-body"></tbody>
+          </table>
+          <p class="board-help">マスを選ぶと移動先が表示されます。矢印キーでマス間を移動できます。</p>
+        </section>
+
+        <aside class="reserve-panel" aria-label="持ち駒">
+          <section class="reserve-group reserve-blue" aria-labelledby="blue-reserve-title">
+            <h2 id="blue-reserve-title">蒼方の持ち駒</h2>
+            <div class="reserve-pieces" id="blue-reserve"></div>
+          </section>
+          <section class="reserve-group reserve-red" aria-labelledby="red-reserve-title">
+            <h2 id="red-reserve-title">朱方の持ち駒</h2>
+            <div class="reserve-pieces" id="red-reserve"></div>
+          </section>
+          <p class="selection-help" id="selection-help">自分の持ち駒、または盤上の駒を選んでください。</p>
+        </aside>
+      </div>
+
+      <section class="rules-summary" aria-labelledby="rules-title">
+        <h2 id="rules-title">遊び方</h2>
+        <ul>
+          <li>持ち駒を自陣の空きマスに配置するか、盤上の自分の最上段の駒を動かします。</li>
+          <li>自分の駒の上に重ねると移動範囲が広がります。積み重ねは最大3段です。</li>
+          <li>相手の「核」を取るか、相手が動けなくなると勝利です。</li>
+        </ul>
+        <details>
+          <summary>詳しいルール</summary>
+          <p>駒の選択後、色のついたマスが移動・配置できる場所です。移動経路に別の駒があるマスは通過できません。相手の駒が重なったマスでは、一番上の駒だけを取り除きます。</p>
+          <p>各駒の移動範囲や配置条件は、この作品独自の簡易ルールです。詳細は同梱のREADMEを参照してください。</p>
+        </details>
+      </section>
+
+      <div class="game-overlay" id="start-overlay">
+        <div class="overlay-card">
+          <p class="overlay-label">READY?</p>
+          <h2>積層陣</h2>
+          <p>それぞれの持ち駒を盤に配置し、相手の「核」を目指そう。</p>
+          <button id="start-button" type="button">対局を始める</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="project-footer">
+      <a class="back-link" href="../../index.html#work">← 制作物一覧へ</a>
+      <span>PORTFOLIO / LAYERED TACTICS</span>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
