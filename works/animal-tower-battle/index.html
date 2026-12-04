@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="動物を積み上げて高みを目指すブラウザーゲームです。">
+    <meta name="theme-color" content="#f5f3ed">
+    <title>どうぶつバランス | Portfolio</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header class="project-header">
+      <a class="back-link" href="../../index.html#work">← 制作物一覧へ</a>
+      <span class="sample-label">ANIMAL BALANCE</span>
+    </header>
+
+    <main class="game-page">
+      <section class="game-heading" aria-labelledby="game-title">
+        <div>
+          <p class="eyebrow">STACKING GAME</p>
+          <h1 id="game-title">どうぶつバランス</h1>
+        </div>
+        <div class="score-panel" aria-live="polite">
+          <span>スコア</span>
+          <strong id="score">0</strong>
+        </div>
+      </section>
+
+      <section class="game-shell" aria-label="ゲーム画面">
+        <canvas id="game-canvas" width="420" height="600" aria-label="動物を積み上げるゲーム"></canvas>
+        <div class="game-overlay" id="game-overlay">
+          <p class="overlay-label" id="overlay-label">READY?</p>
+          <h2 id="overlay-title">タワーを作ろう</h2>
+          <p id="overlay-message">動物をうまく積み上げて、できるだけ高く育てよう。</p>
+          <button id="start-button" type="button">ゲームスタート</button>
+        </div>
+      </section>
+
+      <div class="game-controls" aria-label="操作方法">
+        <p><span class="key">←</span><span class="key">→</span> または <span class="key">クリック</span>で移動</p>
+        <p><span class="key">スペース</span> または画面タップで落とす</p>
+      </div>
+    </main>
+
+    <footer class="project-footer">
+      <a class="back-link" href="../../index.html#work">← 制作物一覧へ</a>
+      <span>PORTFOLIO / ANIMAL TOWER</span>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
