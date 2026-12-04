@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="複数のAIエージェントを目的と役割に分けて活用する、AIオーケストレーターの考え方を紹介します。">
+    <meta name="theme-color" content="#f5f3ed">
+    <title>AIオーケストレーター | Portfolio</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header class="project-header">
+      <a class="back-link" href="../../index.html#work">← 制作物一覧へ</a>
+      <span class="sample-label">AI ORCHESTRATOR</span>
+    </header>
+
+    <main>
+      <section class="project-hero">
+        <p class="eyebrow">DEVELOPMENT THINKING</p>
+        <h1>複数の知性を、<br>ひとつの目的へ。</h1>
+        <p class="project-lead">
+          オーケストレーターは、仕事を目的ごとに分解し、役割の違うAIエージェントに渡し、
+          成果物と完了条件を引き継ぎながら進める進行役です。
+          複数の工程を通じて、検証と人間の判断を入口から出口まで維持します。
+        </p>
+      </section>
+
+      <section class="orchestrator-map" aria-labelledby="map-title">
+        <div class="section-heading">
+          <p class="eyebrow">THE FLOW</p>
+          <h2 id="map-title">開発を進める流れ</h2>
+        </div>
+        <ol class="flow-list">
+          <li>
+            <span class="flow-number">01</span>
+            <div>
+              <h3>要件を整理する</h3>
+              <p>Issueの目的、受け入れ条件、制約を明確にし、成果物として残します。</p>
+            </div>
+          </li>
+          <li>
+            <span class="flow-number">02</span>
+            <div>
+              <h3>計画を作り、別の視点で確認する</h3>
+              <p>実装計画を作成し、別のエージェントが受け入れ条件や影響範囲を照合します。</p>
+            </div>
+          </li>
+          <li>
+            <span class="flow-number">03</span>
+            <div>
+              <h3>実装と検証を分ける</h3>
+              <p>実装担当がテストと変更を進め、別のレビュー担当が差分とリスクを確認します。</p>
+            </div>
+          </li>
+          <li>
+            <span class="flow-number">04</span>
+            <div>
+              <h3>成果を統合し、共有する</h3>
+              <p>検証済みの変更をまとめ、PR作成など共有への影響は人間の承認を得て進めます。</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="pattern-section" aria-labelledby="pattern-title">
+        <div class="section-heading">
+          <p class="eyebrow">STRUCTURE PATTERNS</p>
+          <h2 id="pattern-title">構成パターン</h2>
+          <p>業務の目的や規模に合わせて、主に次の3つの形を使い分けます。</p>
+        </div>
+        <div class="pattern-grid">
+          <article class="pattern-card">
+            <h3>集中型</h3>
+            <div class="pattern-diagram" aria-label="司令塔を中心にエージェントが並ぶ集中型">
+              <span class="pattern-node pattern-leader">司令塔</span>
+              <span class="pattern-node">エージェント</span>
+              <span class="pattern-node">エージェント</span>
+              <span class="pattern-node">エージェント</span>
+            </div>
+            <div class="pattern-detail">
+              <h4>向いている業務</h4>
+              <p>問い合わせ対応、定型レポート、レビュー対象の集中管理など、判断や進行を一か所でまとめたい業務。</p>
+            </div>
+            <div class="pattern-caution">
+              <h4>注意点</h4>
+              <p>司令塔への処理が集中し、全体の拡張性や並行性を阻害しやすい構成です。</p>
+            </div>
+          </article>
+
+          <article class="pattern-card">
+            <h3>分散型</h3>
+            <div class="pattern-diagram pattern-distributed" aria-label="エージェント同士が接続された分散型">
+              <span class="pattern-node">エージェント</span>
+              <span class="pattern-node">エージェント</span>
+              <span class="pattern-node">エージェント</span>
+              <span class="pattern-node">エージェント</span>
+            </div>
+            <div class="pattern-detail">
+              <h4>向いている業務</h4>
+              <p>アイデア出し、並行調査、複数の資料や選択肢を比較する業務。</p>
+            </div>
+            <div class="pattern-caution">
+              <h4>注意点</h4>
+              <p>エージェント間の判断をうまく統合できないと、結果がばらばらになりやすい構成です。</p>
+            </div>
+          </article>
+
+          <article class="pattern-card">
+            <h3>階層型</h3>
+            <div class="pattern-diagram pattern-hierarchy" aria-label="指揮役と中間指揮役へエージェントが階層配置された階層型">
+              <span class="pattern-node pattern-leader">指揮役（全体）</span>
+              <div class="hierarchy-middle" aria-label="中間指揮役">
+                <span class="pattern-node">指揮役（中間）</span>
+                <span class="pattern-node">指揮役（中間）</span>
+              </div>
+              <div class="hierarchy-agents" aria-label="エージェント">
+                <span class="pattern-node">エージェント</span>
+                <span class="pattern-node">エージェント</span>
+                <span class="pattern-node">エージェント</span>
+                <span class="pattern-node">エージェント</span>
+              </div>
+            </div>
+            <div class="pattern-detail">
+              <h4>向いている業務</h4>
+              <p>部署、テーマ、工程ごとに分けられる大きな業務や、多数の工程を持つプロジェクト。</p>
+            </div>
+            <div class="pattern-caution">
+              <h4>注意点</h4>
+              <p>設計が複雑になりやすく、指揮役の階層を必要以上に増やすと管理しづらくなります。</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="principles" aria-labelledby="principles-title">
+        <div class="section-heading">
+          <p class="eyebrow">PRINCIPLES</p>
+          <h2 id="principles-title">大切にしている考え</h2>
+        </div>
+        <div class="principle-grid">
+          <article>
+            <span>01</span>
+            <h3>役割を分ける</h3>
+            <p>要件整理、計画、実装、レビュー、PR作成を担当ごとに分け、各エージェントの責任範囲を明確にします。</p>
+          </article>
+          <article>
+            <span>02</span>
+            <h3>成果物を引き継ぐ</h3>
+            <p>チャットの文脈だけに頼らず、計画やレビュー結果をファイルとして残し、次工程へ明示的に渡します。</p>
+          </article>
+          <article>
+            <span>03</span>
+            <h3>停止条件を決める</h3>
+            <p>テスト失敗、未解消の重要指摘、仕様判断などは先へ進まず、再確認または人間への判断依頼を行います。</p>
+          </article>
+          <article>
+            <span>04</span>
+            <h3>共有操作は承認する</h3>
+            <p>git pushやPR作成など共有リポジトリへ影響する操作は、自動化しても人間の明示的な承認を得ます。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="role-example" aria-labelledby="role-title">
+        <p class="eyebrow">ROLE EXAMPLE</p>
+        <h2 id="role-title">役割の例</h2>
+        <dl>
+          <div>
+            <dt>Issue担当</dt>
+            <dd>Issueの確認、要件整理、受け入れ条件の明文化</dd>
+          </div>
+          <div>
+            <dt>計画担当</dt>
+            <dd>既存コードの調査と実装計画の作成</dd>
+          </div>
+          <div>
+            <dt>計画レビュー担当</dt>
+            <dd>受け入れ条件、影響範囲、テスト観点を照合する</dd>
+          </div>
+          <div>
+            <dt>実装担当</dt>
+            <dd>テスト追加、実装、検証を計画に基づいて実行する</dd>
+          </div>
+          <div>
+            <dt>レビュー担当</dt>
+            <dd>差分から不具合、リスク、重要度別の指摘を見つける</dd>
+          </div>
+          <div>
+            <dt>PR担当</dt>
+            <dd>承認された変更からPRの文面や成果物案を作成する</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer class="project-footer">
+      <a class="back-link" href="../../index.html#work">← 制作物一覧へ</a>
+      <span>PORTFOLIO / AI ORCHESTRATOR</span>
+    </footer>
+  </body>
+</html>
