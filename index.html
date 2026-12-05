@@ -49,12 +49,11 @@
       <section class="about section-wrap" id="about">
         <div class="section-heading">
           <p class="eyebrow">ABOUT</p>
-          <h2>Yuui</h2>
+          <h2>Yuui / o-yui-sketch</h2>
         </div>
         <div class="about-copy">
           <p>
-            制作したものや、取り組みの中で学んだことを紹介します。
-            プロフィールは、経験や興味に合わせて更新していきます。
+            Webゲームや小さなアプリを制作しながら、企画から実装までを記録しています。
           </p>
         </div>
       </section>
@@ -65,9 +64,27 @@
             <p class="eyebrow">PROJECTS</p>
             <h2>制作物</h2>
           </div>
+          <p class="project-count" aria-live="polite"><span id="project-count">6</span> works</p>
+        </div>
+        <div class="work-controls" aria-label="制作物の絞り込みと並び替え">
+          <div class="filter-list" role="group" aria-label="種類で絞り込む">
+            <button class="filter-button is-active" type="button" data-filter="all" aria-pressed="true">すべて</button>
+            <button class="filter-button" type="button" data-filter="game" aria-pressed="false">ゲーム</button>
+            <button class="filter-button" type="button" data-filter="app" aria-pressed="false">アプリ</button>
+            <button class="filter-button" type="button" data-filter="method" aria-pressed="false">手法・企画</button>
+          </div>
+          <label class="sort-control" for="project-sort">
+            <span>並び替え</span>
+            <select id="project-sort">
+              <option value="newest">新しく作った順</option>
+              <option value="oldest">古く作った順</option>
+              <option value="name">名前順</option>
+            </select>
+          </label>
         </div>
         <div class="project-list">
-          <article class="project-card">
+          <article class="project-card" data-category="method" data-order="1" data-name="オンラインボードゲーム企画">
+            <span class="project-card-index" aria-hidden="true">01</span>
             <p class="project-card-type">UNITY GAME / IN PLANNING</p>
             <h3>オンラインボードゲーム企画</h3>
             <p class="project-card-description">
@@ -78,7 +95,8 @@
               <a href="works/board-game-lab/">企画を見る ↗</a>
             </div>
           </article>
-          <article class="project-card">
+          <article class="project-card" data-category="game" data-order="2" data-name="軍儀">
+            <span class="project-card-index" aria-hidden="true">02</span>
             <p class="project-card-type">BROWSER GAME / HTML · CSS · JS</p>
             <h3>軍儀</h3>
             <p class="project-card-description">
@@ -89,7 +107,8 @@
               <a href="works/layered-tactics/">ゲームで遊ぶ ↗</a>
             </div>
           </article>
-          <article class="project-card">
+          <article class="project-card" data-category="game" data-order="3" data-name="森のぼうけん">
+            <span class="project-card-index" aria-hidden="true">03</span>
             <p class="project-card-type">BROWSER GAME / HTML · CSS · JS</p>
             <h3>森のぼうけん</h3>
             <p class="project-card-description">
@@ -100,7 +119,8 @@
               <a href="works/forest-adventure/">ゲームで遊ぶ ↗</a>
             </div>
           </article>
-          <article class="project-card">
+          <article class="project-card" data-category="game" data-order="4" data-name="どうぶつバランス">
+            <span class="project-card-index" aria-hidden="true">04</span>
             <p class="project-card-type">BROWSER GAME / ONLINE MATCH</p>
             <h3>どうぶつバランス</h3>
             <p class="project-card-description">
@@ -111,7 +131,8 @@
               <a href="works/animal-tower-battle/">ゲームで遊ぶ ↗</a>
             </div>
           </article>
-          <article class="project-card">
+          <article class="project-card" data-category="method" data-order="5" data-name="AIオーケストレーター">
+            <span class="project-card-index" aria-hidden="true">05</span>
             <p class="project-card-type">DEVELOPMENT METHOD / HTML · CSS</p>
             <h3>AIオーケストレーター</h3>
             <p class="project-card-description">
@@ -122,7 +143,8 @@
               <a href="works/ai-orchestrator/">考え方を見る ↗</a>
             </div>
           </article>
-          <article class="project-card">
+          <article class="project-card" data-category="app" data-order="6" data-name="読書ログ">
+            <span class="project-card-index" aria-hidden="true">06</span>
             <p class="project-card-type">PERSONAL APP / HTML · CSS · JS</p>
             <h3>読書ログ</h3>
             <p class="project-card-description">
@@ -142,5 +164,6 @@
       <p>Portfolio</p>
       <a href="#home">BACK TO TOP ↑</a>
     </footer>
+    <script src="script.js"></script>
   </body>
 </html>

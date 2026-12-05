@@ -4,6 +4,7 @@
 
 ## 制作物
 
+- [オンラインボードゲーム企画](works/board-game-lab/index.html) — Unityで制作する2〜4人向けオンラインボードゲームの企画・要件整理。
 - [軍儀](works/layered-tactics/index.html) — 駒を重ねて移動範囲を広げる、2人対戦のオリジナル盤上ゲーム。
 - [森のぼうけん](works/forest-adventure/index.html) — ジャンプやコイン収集を楽しむ横スクロールアクションゲーム。
 - [どうぶつバランス](works/animal-tower-battle/index.html) — 動物を交互に積み上げるオンライン対戦対応のブラウザーゲーム。
