@@ -291,8 +291,30 @@ async function getConnectedPhotonClient() {
   }
 
   if (!photonClient.isConnected) {
-    await photonClient.selectRegion(PHOTON_REGION);
-    await photonClient.connect();
+    const regionsPromise = photonClient.availableRegions();
+    const connectionResultPromise = photonClient.connect().then(
+      () => ({ success: true }),
+      (error) => ({ success: false, error })
+    );
+
+    try {
+      const regions = await regionsPromise;
+      if (!regions.some(({ code }) => code.toLowerCase() === PHOTON_REGION)) {
+        throw new Error(
+          "Photon DashboardのRealtimeアプリで東京リージョン（jp）が有効になっていません。"
+        );
+      }
+
+      await photonClient.selectRegion(PHOTON_REGION);
+      const connectionResult = await connectionResultPromise;
+      if (!connectionResult.success) {
+        throw connectionResult.error;
+      }
+    } catch (error) {
+      photonClient.dispose();
+      photonClient = undefined;
+      throw error;
+    }
   }
   return photonClient;
 }
