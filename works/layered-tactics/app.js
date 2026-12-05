@@ -23,6 +23,7 @@ const leaveRoomButton = document.querySelector("#leave-room-button");
 const SIZE = 9;
 const PHOTON_APP_ID = import.meta.env.VITE_PHOTON_APP_ID?.trim() || "";
 const PHOTON_APP_VERSION = "1.0";
+const PHOTON_REGION = "jp";
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const EVENT_GAME_START = 1;
 const EVENT_ACTION_REQUEST = 2;
@@ -97,6 +98,9 @@ function renderRoomState(statusMessage) {
 
 function roomErrorMessage(error) {
   if (isRealtimeError(error)) {
+    if (error.code === "roomNotFound") {
+      return "部屋が見つかりません。作成側が部屋で待機中か確認し、最新の8文字コードを入力してください。";
+    }
     return `Photonエラー (${error.code}): ${error.message}`;
   }
   if (error instanceof Error) {
@@ -243,6 +247,7 @@ async function getConnectedPhotonClient() {
     photonClient = await createRealtimeClient({
       appId: PHOTON_APP_ID,
       appVersion: PHOTON_APP_VERSION,
+      regionSelection: "select",
     });
     photonClient.on("playerJoined", ({ player }) => {
       if (player.number === photonClient.localPlayer.number) return;
@@ -286,6 +291,7 @@ async function getConnectedPhotonClient() {
   }
 
   if (!photonClient.isConnected) {
+    await photonClient.selectRegion(PHOTON_REGION);
     await photonClient.connect();
   }
   return photonClient;
@@ -321,7 +327,7 @@ async function createPhotonRoom() {
     const roomCode = createRoomCode();
     await client.createRoom(roomCode, { maxPlayers: 2, isVisible: false });
     roomCodeInput.value = roomCode;
-    renderRoomState("部屋を作成しました。コードを共有して、対戦相手の参加を待ってください。");
+    renderRoomState("東京リージョンに部屋を作成しました。コードを共有して、対戦相手の参加を待ってください。");
   });
 }
 

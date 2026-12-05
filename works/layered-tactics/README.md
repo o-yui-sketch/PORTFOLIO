@@ -143,7 +143,7 @@ Photon SDKはWebAssemblyを含むES moduleのため、`file://`で直接開か�
 4. **Settings → Pages → Build and deployment → Source** を **GitHub Actions** に設定します。workflowが実行され、Pagesのデプロイが成功すると、ポートフォリオとゲームが公開されます。workflowは`main`へのpushと手動実行で動きます。
 5. ゲームのURLは公開されたポートフォリオURLの末尾に`/works/layered-tactics/`を加えたものです。`vite.config.js`の相対パス設定により、GitHub Pagesのリポジトリ配下URLでも読み込めます。
 
-Photonの通信はPhoton Cloudが担当し、GitHub PagesはHTML / CSS / JavaScript / WebAssemblyを配信します。オンライン対戦には、公開URL、同一のPhoton Realtime App ID、同じ部屋コードが必要です。Photon App IDはブラウザーに配信される公開識別子です。
+Photonの通信はPhoton Cloudが担当し、GitHub PagesはHTML / CSS / JavaScript / WebAssemblyを配信します。オンライン対戦には、公開URL、同一のPhoton Realtime App ID、同じ部屋コードが必要です。全プレイヤーを同じリージョンに接続するため、Photonの東京リージョンを使用します。Photon App IDはブラウザーに配信される公開識別子です。
 
 ## 9. Photonオンライン対戦
 
@@ -156,8 +156,8 @@ Photonの通信はPhoton Cloudが担当し、GitHub PagesはHTML / CSS / JavaScr
 
 ### 対局部屋の流れ
 
-1. Photon DashboardでRealtimeアプリを作成します。各クライアントは同じApp IDとアプリバージョンで接続します。リージョンはSDKの自動選択を利用します。
-2. 「部屋を作る」で最大2人の非公開部屋を作成し、8文字の参加コードを表示します。「部屋に参加」ではそのコードを使って入室します。コードを知っているプレイヤーは、部屋一覧に表示されない部屋にも参加できます。
+1. Photon DashboardでRealtimeアプリを作成します。各クライアントは同じApp IDとアプリバージョンで接続します。Photonの部屋はリージョンごとに分離されるため、全クライアントを東京リージョン（`jp`）に固定します。
+2. 「部屋を作る」で最大2人の非公開部屋を作成し、8文字の参加コードを表示します。作成側は相手が参加するまでページを開いたまま待機してください。「部屋に参加」ではそのコードを使って入室します。部屋が存在しない場合は、作成側が待機中か、最新のコードかを確認してください。
 3. 2人が揃うと自動で対局を開始します。Photonのプレイヤー番号順に陣営を割り当て、最初のプレイヤーが蒼方、次のプレイヤーが朱方になります。
 4. 持ち駒の配置と盤上の移動はPhotonの信頼性のあるイベントで送信します。手番のクライアントは操作要求をMaster Clientへ送り、Master Clientが現在の盤面・手番に対する合法性を検証します。承認された操作だけを確定イベントとして相手へ配信し、両クライアントが同じルール処理を適用します。
 5. 選択中の駒や合法手の表示は各クライアント内だけで管理します。対戦相手の番は操作できず、相手が切断・退出すると対局操作を停止します。「部屋を退出」でオンライン対局を終了できます。
