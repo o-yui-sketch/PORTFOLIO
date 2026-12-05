@@ -57,7 +57,7 @@ jobs:
       - name: Assemble Pages site
         run: |
           mkdir -p _site
-          git archive --format=tar HEAD index.html style.css works | tar -xf - -C _site
+          git archive --format=tar HEAD index.html style.css script.js works | tar -xf - -C _site
           cp -R works/layered-tactics/dist/. _site/works/layered-tactics/
           cp -R works/animal-tower-battle/dist/. _site/works/animal-tower-battle/
           touch _site/.nojekyll
