@@ -3,3 +3,8 @@
 
 # Copilot workspace instructions
 .github/copilot-instructions.md
+
+# Local Photon configuration and generated frontend files
+/works/layered-tactics/.env.local
+/works/layered-tactics/node_modules/
+/works/layered-tactics/dist/

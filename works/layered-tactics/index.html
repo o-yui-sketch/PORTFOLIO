@@ -17,11 +17,14 @@
     <main class="game-page">
       <section class="game-heading" aria-labelledby="game-title">
         <div>
-          <p class="eyebrow">LOCAL TWO-PLAYER STRATEGY</p>
+          <p class="eyebrow">LOCAL PLAY / ONLINE MATCH</p>
           <h1 id="game-title">積層陣</h1>
           <p class="subtitle">駒を重ね、道を切りひらく。</p>
         </div>
-        <button class="restart-button" id="restart-button" type="button">最初から</button>
+        <div class="game-actions">
+          <button id="leave-room-button" type="button" hidden>部屋を退出</button>
+          <button class="restart-button" id="restart-button" type="button">最初から</button>
+        </div>
       </section>
 
       <section class="match-status" aria-label="対局状況">
@@ -73,8 +76,38 @@
         <div class="overlay-card">
           <p class="overlay-label">READY?</p>
           <h2>積層陣</h2>
-          <p>それぞれの持ち駒を盤に配置し、相手の「核」を目指そう。</p>
-          <button id="start-button" type="button">対局を始める</button>
+          <p>Photonの部屋を作成するか、共有された部屋コードで参加します。</p>
+          <div class="room-controls">
+            <button id="create-room-button" type="button">部屋を作る</button>
+            <form id="join-room-form">
+              <label class="visually-hidden" for="room-code-input">部屋コード</label>
+              <input
+                id="room-code-input"
+                name="room-code"
+                type="text"
+                inputmode="text"
+                autocomplete="off"
+                autocapitalize="characters"
+                maxlength="12"
+                placeholder="部屋コード"
+                aria-describedby="room-status"
+                required
+              >
+              <button type="submit">部屋に参加</button>
+            </form>
+          </div>
+          <p id="room-status" class="room-status" role="status" aria-live="polite">
+            まだPhotonに接続していません。
+          </p>
+          <section id="room-details" class="room-details" aria-label="部屋の情報" hidden>
+            <p>部屋コード: <strong id="room-code-display"></strong></p>
+            <button id="copy-room-code-button" type="button">コードをコピー</button>
+            <p id="room-player-count"></p>
+          </section>
+          <p class="room-notice">
+            2人が部屋に揃うとオンライン対局が始まります。ローカル対局は部屋に入らずに始めてください。
+          </p>
+          <button id="start-button" type="button">ローカル対局を始める</button>
         </div>
       </div>
     </main>
@@ -84,6 +117,6 @@
       <span>PORTFOLIO / LAYERED TACTICS</span>
     </footer>
 
-    <script src="app.js"></script>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>

@@ -2,7 +2,7 @@
 
 ## 1. 作品概要
 
-「積層陣」は、駒を盤上に配置し、味方の駒に重ねて移動範囲を広げながら相手の中核駒を目指す、2人用のターン制ボードゲームです。ブラウザー1台を2人で共有して対局するローカル対戦形式です。
+「積層陣」は、駒を盤上に配置し、味方の駒に重ねて移動範囲を広げながら相手の中核駒を目指す、2人用のターン制ボードゲームです。同じブラウザーでのローカル対戦と、Photonを使ったオンライン対戦に対応しています。
 
 本作は、9×9の盤面、持ち駒の配置、駒を最大3段まで重ねる仕組みを核にした独自の簡易ルールです。既存作品の設定・キャラクター・図柄・公式ルールの再現は行わず、駒の種類、移動条件、勝敗条件を本作向けに定義しています。
 
@@ -12,10 +12,10 @@
 | ジャンル | 2人用ターン制ボードゲーム |
 | 対応環境 | JavaScriptとHTMLテーブルを表示できるモダンブラウザー |
 | 盤面 | 9列×9行 |
-| 形式 | 同じ端末を共有するローカル対戦 |
+| 形式 | ローカル対戦、Photonの2人オンライン対戦 |
 | 使用技術 | HTML / CSS / JavaScript |
-| 外部依存 | なし |
-| データ保存 | なし。対局中のデータはページ内だけで保持 |
+| 外部依存 | Photon Realtime Core JavaScript SDK、Vite |
+| データ保存 | 対局データの保存なし。部屋情報はPhoton上で管理 |
 
 ## 2. 勝利条件
 
@@ -76,7 +76,11 @@
 
 ## 5. 操作方法
 
-1. 「対局を始める」を押します。
+Photon対戦では、開始画面で「部屋を作る」を押してコードを共有するか、相手のコードを入力して「部屋に参加」を押します。2人が揃うと自動でオンライン対局が始まり、部屋作成者が蒼方、参加者が朱方になります。自分の手番に持ち駒の配置または盤上の駒の移動を行うと、相手の画面にも反映されます。対局中は画面上部の「部屋を退出」で離脱できます。
+
+ローカル対局を始めるには、Photonの部屋に入らず「ローカル対局を始める」を押します。
+
+1. 「ローカル対局を始める」を押します。
 2. 現在手番側の持ち駒、または盤上の自分の最上段の駒を選びます。
 3. 色で示された移動先・配置先のマスを選びます。
 4. 1手が完了すると手番が相手に移ります。
@@ -93,11 +97,15 @@
 - 持ち駒は蒼方・朱方に分けて表示し、手番側の駒だけ選択できます。
 - 選択中の駒と、選択した駒が移動・配置できるマスを見た目で区別します。
 - 積み重ねのあるマスには段数を表示します。最上段の駒の種類と陣営を表示します。
-- 画面幅760px以下では盤面と持ち駒を縦に並べ、盤面を画面幅に合わせて縮小します。
+- 画面幅760px以下では盤面と持ち駒を縦に並べます。画面の高さが限られる場合は盤面を縮小して、遊び方の説明とフッターを一時的に隠し、対局画面のスクロールを抑えます。
 
-## 7. 制約・対象外
+## 7. 現在の制約・対象外
 
-- 1台のブラウザーを2人で共有する形式のみです。オンライン対戦、CPU対戦、観戦モードはありません。
+- Photon Realtimeで部屋作成・参加、陣営割当、手番に沿った配置・移動の同期に対応しています。
+- 対局状態はPhotonイベントで共有し、部屋の永続プロパティには保存しません。ページ再読み込みや対局途中からの再接続後の盤面復元、途中参加には対応していません。
+- 各操作の合法性はPhotonのMaster Client（部屋内の参加者の1人）が検証します。これはクライアント側の検証であり、不正改造を防ぐ信頼できるサーバー判定ではありません。
+- オンライン対局の再戦ボタン、投了、引き分け、対局時計、途中切断後の盤面復元はありません。再戦する場合は部屋を作り直してください。
+- 部屋に接続せず、1台のブラウザーを2人で共有するローカル対戦もできます。CPU対戦、観戦モードはありません。
 - 対局の保存・復元、棋譜、時計、音声、アニメーションはありません。
 - 駒の種類は核と機動駒の2種類です。成り、昇格、方向別の追加移動規則はありません。
 - 自分の核が攻撃されているかの判定や、核を危険にさらす手の禁止はありません。
@@ -107,8 +115,56 @@
 
 | ファイル | 役割 |
 | --- | --- |
-| [index.html](./index.html) | 対局画面、盤面テーブル、持ち駒、ルール案内 |
+| [index.html](./index.html) | Photon部屋の作成・参加画面、対局盤、持ち駒、ルール案内 |
 | [style.css](./style.css) | 盤面、駒、操作状態、レスポンシブ表示 |
-| [app.js](./app.js) | 対局状態、合法手の計算、配置・移動・捕獲、画面更新 |
+| [app.js](./app.js) | 対局状態と合法手判定、Photonの部屋接続・陣営割当・着手同期、画面更新 |
+| [package.json](./package.json) | Photon SDKとVite、開発・ビルドコマンド |
+| [package-lock.json](./package-lock.json) | npm依存パッケージの再現用ロックファイル |
+| [vite.config.js](./vite.config.js) | Viteの開発・配信用設定 |
+| [.env.example](./.env.example) | Photon App IDのローカル設定例 |
+| [../../.github/workflows/deploy-layered-tactics.yml](../../.github/workflows/deploy-layered-tactics.yml) | GitHub Pages用のビルド・公開ワークフロー |
 
-ビルドや依存パッケージは不要です。[index.html](./index.html)をブラウザーで開き、「対局を始める」を選ぶとプレイできます。静的ホスティングにも配置できます。
+### 開発環境の起動
+
+1. `works/layered-tactics/`で`npm ci`を実行します。依存関係は`package-lock.json`に固定されています。
+2. `.env.example`を`.env.local`にコピーし、`VITE_PHOTON_APP_ID`にPhoton DashboardのRealtimeアプリIDを設定します。App IDはクライアントに含まれる公開IDです。秘密鍵や認証情報は設定しないでください。.env.localはGitの追跡対象外です。
+3. `npm run dev`を実行し、表示されたローカルURLをブラウザーで開きます。
+4. `npm run build`で配信用ファイルを`dist/`に生成し、`npm run preview`で本番相当の表示を確認できます。
+
+Photon SDKはWebAssemblyを含むES moduleのため、`file://`で直接開かず、Viteの開発サーバーまたはビルド済みファイルをHTTP(S)で配信してください。SDKのpackage.jsonはNode.js 22以上を指定しているため、開発環境にもNode.js 22以上を使用してください。
+
+### GitHub Pagesへの公開
+
+このリポジトリにはポートフォリオ本体と各作品があるため、ゲーム単体の`dist/`でサイト全体を置き換えるのではなく、GitHub Actionsでポートフォリオのファイルを配置したうえで、ゲームのビルド結果を`works/layered-tactics/`に重ねて公開します。`.github/workflows/deploy-layered-tactics.yml`がこの処理を行います。
+
+1. 次のソースと設定をGitHubへpushします: `works/layered-tactics/`のHTML / CSS / JavaScript、`package.json`、`package-lock.json`、`vite.config.js`、`.env.example`、公開ワークフロー、およびリポジトリ直下のポートフォリオファイル。
+2. `node_modules/`、`works/layered-tactics/dist/`、`.env.local`はpushしません。`.gitignore`で除外されており、依存パッケージと`dist/`はGitHub Actionsが毎回生成します。したがって、ローカルでbuildして生成物をGitに追加する必要はありません。ローカルの`npm run build`は公開前の確認用です。
+3. GitHubリポジトリの **Settings → Secrets and variables → Actions → Variables** で、`PHOTON_APP_ID`というRepository variableを作成し、Photon DashboardのRealtime App IDを登録します。App IDはブラウザーへ配信される公開識別子であり、秘密鍵ではありません。ワークフローはこの値をViteのビルド時に渡します。
+4. **Settings → Pages → Build and deployment → Source** を **GitHub Actions** に設定します。workflowが実行され、Pagesのデプロイが成功すると、ポートフォリオとゲームが公開されます。workflowは`main`へのpushと手動実行で動きます。
+5. ゲームのURLは公開されたポートフォリオURLの末尾に`/works/layered-tactics/`を加えたものです。`vite.config.js`の相対パス設定により、GitHub Pagesのリポジトリ配下URLでも読み込めます。
+
+Photonの通信はPhoton Cloudが担当し、GitHub PagesはHTML / CSS / JavaScript / WebAssemblyを配信します。オンライン対戦には、公開URL、同一のPhoton Realtime App ID、同じ部屋コードが必要です。Photon App IDはブラウザーに配信される公開識別子です。
+
+## 9. Photonオンライン対戦
+
+### 使用SDKと接続設定
+
+このゲームはHTML / CSS / JavaScriptで動くブラウザーゲームです。現在はPhoton Realtime CoreのJavaScript SDK [`@photonengine/realtime-core`](https://www.npmjs.com/package/@photonengine/realtime-core)を利用し、部屋作成・参加を実装しています。Unity向けのPUNやFusionではなく、ブラウザーで使えるJavaScript SDKを使います。
+
+- [Photon Realtime Core JavaScript/TypeScript API](https://doc.photonengine.com/realtime-core/v6/bindings/javascript-typescript-api)
+- [Photon Realtime Core Quick Start](https://doc.photonengine.com/realtime-core/v6/getting-started/quick-start-guide)
+
+### 対局部屋の流れ
+
+1. Photon DashboardでRealtimeアプリを作成します。各クライアントは同じApp IDとアプリバージョンで接続します。リージョンはSDKの自動選択を利用します。
+2. 「部屋を作る」で最大2人の非公開部屋を作成し、8文字の参加コードを表示します。「部屋に参加」ではそのコードを使って入室します。コードを知っているプレイヤーは、部屋一覧に表示されない部屋にも参加できます。
+3. 2人が揃うと自動で対局を開始します。Photonのプレイヤー番号順に陣営を割り当て、最初のプレイヤーが蒼方、次のプレイヤーが朱方になります。
+4. 持ち駒の配置と盤上の移動はPhotonの信頼性のあるイベントで送信します。手番のクライアントは操作要求をMaster Clientへ送り、Master Clientが現在の盤面・手番に対する合法性を検証します。承認された操作だけを確定イベントとして相手へ配信し、両クライアントが同じルール処理を適用します。
+5. 選択中の駒や合法手の表示は各クライアント内だけで管理します。対戦相手の番は操作できず、相手が切断・退出すると対局操作を停止します。「部屋を退出」でオンライン対局を終了できます。
+
+### ゲーム状態の同期と今後の課題
+
+- 盤面、持ち駒、手番、手数、対局終了状態を各クライアントで同じルール処理により更新します。選択中の駒、合法手のハイライト、案内文は各ブラウザー内だけに保持します。
+- Master Clientは部屋内のクライアントであり、Photon Cloud上の信頼できる審判サーバーではありません。改造クライアントによる不正を防ぐ場合は、ゲーム状態を検証するサーバーを別途用意する必要があります。
+- 対局途中でページを再読み込みした場合の状態復元、切断後の同期再開、オンライン再戦は今後の拡張項目です。現状は操作イベントをその場で配信するだけで、現在の盤面スナップショットは保存していません。
+- 入室、部屋満員、手番外操作の拒否、配置・移動・捕獲の同期、勝敗、切断時の停止を対応ブラウザー2つ以上で確認します。

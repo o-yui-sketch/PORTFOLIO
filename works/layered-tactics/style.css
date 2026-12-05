@@ -57,6 +57,18 @@ a {
   margin-bottom: 20px;
 }
 
+.game-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#leave-room-button {
+  min-height: 42px;
+  padding: 8px 12px;
+}
+
 .eyebrow {
   margin: 0 0 7px;
   color: var(--muted);
@@ -94,11 +106,112 @@ a {
   background: var(--orange);
 }
 
+.restart-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 button:focus-visible,
 summary:focus-visible,
 a:focus-visible {
   outline: 3px solid #e8643d;
   outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.room-controls {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+#create-room-button,
+#join-room-form button,
+#copy-room-code-button,
+#leave-room-button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--ink);
+  background: #fffdf8;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+#create-room-button:hover,
+#join-room-form button:hover,
+#copy-room-code-button:hover,
+#leave-room-button:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+#join-room-form {
+  display: flex;
+  gap: 6px;
+}
+
+#room-code-input {
+  min-width: 0;
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+#room-status {
+  min-height: 1.5em;
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.room-details {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+}
+
+.room-details p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.room-details strong {
+  color: var(--ink);
+  font-size: 16px;
+  letter-spacing: 0.14em;
+}
+
+.room-notice {
+  margin: 0 0 14px !important;
+  color: var(--muted);
+  font-size: 10px !important;
+}
+
+#create-room-button:disabled,
+#join-room-form button:disabled,
+#room-code-input:disabled,
+#copy-room-code-button:disabled,
+#leave-room-button:disabled,
+#start-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .match-status {
@@ -354,7 +467,10 @@ a:focus-visible {
 @media (max-width: 460px) {
   .game-page { width: 96%; }
   .game-heading { align-items: flex-start; }
-  .restart-button { padding: 8px 10px; font-size: 11px; }
+  .game-actions { flex-wrap: wrap; gap: 6px; }
+  .restart-button,
+  #leave-room-button { min-height: 38px; padding: 7px 9px; font-size: 11px; }
+  #join-room-form { display: grid; }
   .match-status { display: grid; gap: 5px; }
   #game-message { text-align: left; }
   .game-board .corner-cell,
@@ -365,6 +481,55 @@ a:focus-visible {
   .reserve-group { padding: 10px; }
   .reserve-piece { width: 32px; height: 36px; }
   .rules-summary { padding: 15px; }
+}
+
+@media (max-height: 850px) {
+  .project-header { padding-top: 10px; padding-bottom: 10px; }
+  .game-page { padding-top: 14px; padding-bottom: 14px; }
+  .game-heading { margin-bottom: 10px; }
+  .match-status { min-height: 44px; margin-bottom: 10px; padding: 8px 12px; }
+  .game-layout { gap: 10px; }
+  .reserve-panel { gap: 8px; }
+  .reserve-group { padding: 10px; }
+  .rules-summary,
+  .project-footer { display: none; }
+}
+
+@media (min-width: 761px) and (max-height: 850px) {
+  .game-heading h1 { font-size: clamp(24px, 4.2vh, 32px); }
+  .game-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 38%);
+    gap: 16px;
+  }
+  .board-section {
+    width: min(100%, calc(100svh - 260px));
+    margin-inline: auto;
+  }
+  .game-board { width: 100%; }
+  .reserve-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+  .reserve-pieces { gap: 4px; }
+  .reserve-piece {
+    width: 26px;
+    height: 30px;
+    font-size: 12px;
+  }
+  .selection-help { grid-column: 1 / -1; }
+}
+
+@media (max-width: 760px) and (max-height: 850px) {
+  .board-section {
+    width: min(100%, calc(100svh - 465px));
+    margin-inline: auto;
+  }
+  .reserve-pieces { gap: 4px; }
+  .reserve-piece {
+    width: 26px;
+    height: 30px;
+    font-size: 12px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
