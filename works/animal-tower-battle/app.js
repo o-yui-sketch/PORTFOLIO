@@ -1,3 +1,5 @@
+import { createRealtimeClient, isRealtimeError } from "@photonengine/realtime-core";
+
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
 const scoreElement = document.querySelector("#score");
@@ -6,6 +8,16 @@ const overlayLabel = document.querySelector("#overlay-label");
 const overlayTitle = document.querySelector("#overlay-title");
 const overlayMessage = document.querySelector("#overlay-message");
 const startButton = document.querySelector("#start-button");
+const createRoomButton = document.querySelector("#create-room-button");
+const joinRoomForm = document.querySelector("#join-room-form");
+const roomCodeInput = document.querySelector("#room-code-input");
+const roomStatus = document.querySelector("#room-status");
+const roomDetails = document.querySelector("#room-details");
+const roomCodeDisplay = document.querySelector("#room-code-display");
+const roomPlayerCount = document.querySelector("#room-player-count");
+const copyRoomCodeButton = document.querySelector("#copy-room-code-button");
+const leaveRoomButton = document.querySelector("#leave-room-button");
+const matchStatus = document.querySelector("#match-status");
 
 const width = canvas.width;
 const height = canvas.height;
@@ -13,13 +25,21 @@ const groundY = 535;
 const platformLeft = 82;
 const platformRight = 338;
 const dangerY = 118;
-
+const PHOTON_APP_ID = import.meta.env.VITE_PHOTON_APP_ID?.trim() || "";
+const PHOTON_APP_VERSION = "animal-tower-battle-1.0";
+const PHOTON_REGION = "jp";
+const EVENT_GAME_START = 1;
+const EVENT_DROP_REQUEST = 2;
+const EVENT_STATE = 3;
+const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const SNAPSHOT_INTERVAL = 100;
+const TURN_DELAY = 1.6;
 const animals = [
-  { icon: "ねこ", color: "#f2b96f" },
-  { icon: "うさぎ", color: "#eee7df" },
-  { icon: "いぬ", color: "#b8d18b" },
-  { icon: "きつね", color: "#e98b62" },
-  { icon: "ぱんだ", color: "#dce1de" },
+  { icon: "ねこ", color: "#f2b96f", width: 52, height: 44 },
+  { icon: "うさぎ", color: "#eee7df", width: 44, height: 54 },
+  { icon: "いぬ", color: "#b8d18b", width: 56, height: 42 },
+  { icon: "きつね", color: "#e98b62", width: 54, height: 44 },
+  { icon: "ぱんだ", color: "#dce1de", width: 52, height: 46 },
 ];
 
 let bodies = [];
@@ -33,253 +53,337 @@ let lastTime = 0;
 let dropCooldown = 0;
 let animalIndex = 0;
 let fallenCount = 0;
+let animationLoopRunning = false;
+let gameMode = "local";
+let photonClient;
+let roomOperationInProgress = false;
+let onlineMatchId = null;
+let onlineSide = null;
+let onlinePlayers = { blue: null, red: null };
+let onlineParticipantsSignature = "";
+let startAttemptSignature = "";
+let currentPlayerNumber = null;
+let turnReady = false;
+let turnDelay = 0;
+let lastDropPlayerNumber = null;
+let pendingOnlineAction = false;
+let lastSnapshotAt = 0;
 
-function createAnimal(x, y) {
-  const radius = 24 + Math.min(score, 12) * 0.25;
-  const animal = animals[animalIndex % animals.length];
-  animalIndex += 1;
-
+function createAnimal(x, y, preview = false) {
+  const kind = animalIndex % animals.length;
+  const species = animals[kind];
+  if (!preview) animalIndex += 1;
+  const sizeBoost = Math.min(score, 12) * 0.25;
   return {
     x,
     y,
-    radius,
+    width: species.width + sizeBoost,
+    height: species.height + sizeBoost * 0.7,
     vx: 0,
     vy: 0,
-    rotation: 0,
-    angularVelocity: 0,
-    resting: false,
-    settledTime: 0,
-    offPlatformTime: 0,
-    icon: animal.icon,
-    color: animal.color,
+    kind,
+    icon: species.icon,
+    color: species.color,
+    fallen: false,
+    grounded: false,
   };
 }
 
-function resetGame() {
+function resetOnlineMatch() {
+  gameMode = "local";
+  onlineMatchId = null;
+  onlineSide = null;
+  onlinePlayers = { blue: null, red: null };
+  onlineParticipantsSignature = "";
+  startAttemptSignature = "";
+  currentPlayerNumber = null;
+  turnReady = false;
+  turnDelay = 0;
+  lastDropPlayerNumber = null;
+  pendingOnlineAction = false;
+  bodies = [];
+  activeAnimal = null;
+  running = false;
+  ended = false;
+}
+
+function startLocalGame() {
+  resetOnlineMatch();
+  gameMode = "local";
   score = 0;
   animalIndex = 0;
   bodies = [];
-  activeAnimal = null;
+  activeAnimal = createAnimal(width / 2, 72);
   ended = false;
   running = true;
   dropCooldown = 0;
   fallenCount = 0;
   scoreElement.textContent = "0";
+  startButton.textContent = "ひとりで遊ぶ";
+  matchStatus.textContent = "動物を積み上げ、3匹落ちるまでのハイスコアに挑戦。";
   overlay.hidden = true;
-  spawnAnimal();
+  lastTime = performance.now();
+  startAnimationLoop();
+}
+
+function startAnimationLoop() {
+  if (animationLoopRunning) return;
+  animationLoopRunning = true;
   lastTime = performance.now();
   requestAnimationFrame(update);
 }
 
-function spawnAnimal() {
-  activeAnimal = createAnimal(width / 2, 72);
-  activeAnimal.vx = 0;
-  dropCooldown = 0.25;
+function canControlActiveAnimal() {
+  if (!running || ended || !activeAnimal || pendingOnlineAction) return false;
+  if (gameMode === "local") return true;
+  return Boolean(
+    turnReady &&
+      onlineMatchId &&
+      photonClient?.isConnected &&
+      photonClient.room &&
+      currentPlayerNumber === photonClient.localPlayer.number &&
+      hasCurrentOnlinePlayers()
+  );
+}
+
+function moveActiveAnimal(deltaX) {
+  if (!canControlActiveAnimal()) return;
+  activeAnimal.x = Math.max(
+    activeAnimal.width / 2,
+    Math.min(width - activeAnimal.width / 2, activeAnimal.x + deltaX)
+  );
 }
 
 function dropAnimal() {
-  if (!running || ended || activeAnimal === null || dropCooldown > 0) {
+  if (!canControlActiveAnimal() || dropCooldown > 0) return;
+
+  if (gameMode === "online") {
+    const request = {
+      matchId: onlineMatchId,
+      x: activeAnimal.x,
+      turn: animalIndex,
+    };
+    if (photonClient.room.isMasterClient) {
+      acceptDropRequest(photonClient.localPlayer.number, request);
+    } else if (
+      sendPhotonEvent(EVENT_DROP_REQUEST, request, { receivers: "masterClient" })
+    ) {
+      pendingOnlineAction = true;
+      activeAnimal = null;
+      matchStatus.textContent = "動物を落としました。対戦相手の反映を待っています。";
+    }
     return;
   }
 
-  bodies.push(activeAnimal);
-  activeAnimal.resting = false;
+  bodies.push(createAnimal(activeAnimal.x, activeAnimal.y));
   activeAnimal = null;
-  dropCooldown = 0.65;
-
-  window.setTimeout(() => {
-    if (running && !ended && activeAnimal === null) {
-      spawnAnimal();
-    }
-  }, 750);
+  dropCooldown = TURN_DELAY;
 }
 
-function isSettled(body) {
-  return Math.abs(body.vx) < 0.12 &&
-    Math.abs(body.vy) < 0.12 &&
-    body.y + body.radius >= groundY - 1;
+function acceptDropRequest(senderNumber, request) {
+  if (
+    !photonClient?.room?.isMasterClient ||
+    !onlineMatchId ||
+    !hasCurrentOnlinePlayers() ||
+    !turnReady ||
+    ended ||
+    senderNumber !== currentPlayerNumber ||
+    request?.matchId !== onlineMatchId ||
+    request.turn !== animalIndex ||
+    !Number.isFinite(request.x)
+  ) {
+    return;
+  }
+
+  const halfWidth = animals[animalIndex % animals.length].width / 2;
+  const x = Math.max(halfWidth, Math.min(width - halfWidth, request.x));
+  bodies.push(createAnimal(x, 72));
+  activeAnimal = null;
+  lastDropPlayerNumber = senderNumber;
+  turnReady = false;
+  turnDelay = TURN_DELAY;
+  pendingOnlineAction = false;
+  matchStatus.textContent = "動物が落下中です。次の手番を準備しています。";
+  publishSnapshot(true);
 }
 
 function update(timestamp) {
   if (!running) {
+    animationLoopRunning = false;
     return;
   }
 
-  const deltaTime = (timestamp - lastTime) / 1000;
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.02);
   lastTime = timestamp;
-  const dt = Math.min(deltaTime, 0.02);
-  dropCooldown = Math.max(0, dropCooldown - dt);
 
-  if (activeAnimal) {
-    if (leftPressed) {
-      activeAnimal.x -= 150 * dt;
+  if (gameMode === "local") {
+    dropCooldown = Math.max(0, dropCooldown - dt);
+    if (activeAnimal) {
+      if (leftPressed) moveActiveAnimal(-150 * dt);
+      if (rightPressed) moveActiveAnimal(150 * dt);
+    } else if (dropCooldown === 0 && !ended) {
+      activeAnimal = createAnimal(width / 2, 72);
     }
-    if (rightPressed) {
-      activeAnimal.x += 150 * dt;
+    updatePhysics(dt);
+    updateScore();
+    checkGameOver();
+  } else if (photonClient?.room?.isMasterClient) {
+    updatePhysics(dt);
+    updateScore();
+    checkGameOver();
+    if (!ended && !turnReady) {
+      turnDelay = Math.max(0, turnDelay - dt);
+      if (turnDelay === 0) {
+        currentPlayerNumber = getOpponentPlayerNumber(currentPlayerNumber);
+        turnReady = true;
+        matchStatus.textContent = `第${animalIndex + 1}手。${getPlayerSideName(currentPlayerNumber)}の番です。`;
+        publishSnapshot(true);
+      }
     }
-
-    activeAnimal.x = Math.max(
-      activeAnimal.radius,
-      Math.min(width - activeAnimal.radius, activeAnimal.x)
-    );
+    if (timestamp - lastSnapshotAt >= SNAPSHOT_INTERVAL) {
+      publishSnapshot();
+    }
   }
 
+  syncOnlinePreview();
+  draw();
+  if (running) {
+    requestAnimationFrame(update);
+  } else {
+    animationLoopRunning = false;
+  }
+}
+
+function updatePhysics(dt) {
   for (const body of bodies) {
+    if (body.fallen) continue;
+    body.grounded = false;
+    const previousBottom = body.y + body.height / 2;
     body.vy += 720 * dt;
     body.x += body.vx * dt;
     body.y += body.vy * dt;
-    body.rotation += body.angularVelocity * dt;
     body.vx *= Math.pow(0.994, dt * 60);
-    body.angularVelocity *= Math.pow(0.988, dt * 60);
 
-    if (body.x - body.radius < 18) {
-      body.x = 18 + body.radius;
-      body.vx = Math.abs(body.vx) * 0.35;
-    }
-    if (body.x + body.radius > width - 18) {
-      body.x = width - 18 - body.radius;
-      body.vx = -Math.abs(body.vx) * 0.35;
-    }
-
-    if (body.y + body.radius >= groundY) {
-      body.y = groundY - body.radius;
+    const overlapsPlatform =
+      body.x + body.width / 2 > platformLeft &&
+      body.x - body.width / 2 < platformRight;
+    if (
+      overlapsPlatform &&
+      previousBottom <= groundY &&
+      body.y + body.height / 2 >= groundY
+    ) {
+      body.y = groundY - body.height / 2;
       body.vy = 0;
       body.vx *= 0.78;
-      body.angularVelocity *= 0.7;
+      body.grounded = true;
     }
   }
 
   resolveCollisions();
-
   for (const body of bodies) {
-    const onGround = body.y + body.radius >= groundY - 1;
-    if (onGround) {
-      body.resting = true;
-    } else if (body.vy === 0) {
-      body.resting = true;
+    if (
+      !body.fallen &&
+      (body.y - body.height / 2 > height ||
+        body.x + body.width / 2 < 0 ||
+        body.x - body.width / 2 > width)
+    ) {
+      body.fallen = true;
+      fallenCount += 1;
     }
-  }
-
-  updateScore();
-  checkGameOver(dt);
-  draw();
-
-  if (running) {
-    requestAnimationFrame(update);
   }
 }
 
 function resolveCollisions() {
-  for (let i = 0; i < bodies.length; i += 1) {
-    for (let j = i + 1; j < bodies.length; j += 1) {
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let i = 0; i < bodies.length; i += 1) {
       const first = bodies[i];
-      const second = bodies[j];
-      const dx = second.x - first.x;
-      const dy = second.y - first.y;
-      const distance = Math.hypot(dx, dy);
-      const minimumDistance = first.radius + second.radius;
+      if (first.fallen) continue;
+      for (let j = i + 1; j < bodies.length; j += 1) {
+        const second = bodies[j];
+        if (second.fallen) continue;
 
-      if (distance <= 0 || distance >= minimumDistance) {
-        continue;
-      }
+        const dx = second.x - first.x;
+        const dy = second.y - first.y;
+        const overlapX = (first.width + second.width) / 2 - Math.abs(dx);
+        const overlapY = (first.height + second.height) / 2 - Math.abs(dy);
+        if (overlapX <= 0 || overlapY <= 0) continue;
 
-      const overlap = minimumDistance - distance;
-      const normalX = dx / distance;
-      const normalY = dy / distance;
-      first.x -= normalX * overlap * 0.5;
-      first.y -= normalY * overlap * 0.5;
-      second.x += normalX * overlap * 0.5;
-      second.y += normalY * overlap * 0.5;
-
-      const relativeVelocityX = second.vx - first.vx;
-      const relativeVelocityY = second.vy - first.vy;
-      const speedAlongNormal = relativeVelocityX * normalX + relativeVelocityY * normalY;
-
-      if (speedAlongNormal < 0) {
-        const impulse = -(1.2 * speedAlongNormal) / 2;
-        first.vx -= impulse * normalX;
-        first.vy -= impulse * normalY;
-        second.vx += impulse * normalX;
-        second.vy += impulse * normalY;
-        first.angularVelocity -= impulse * 0.002;
-        second.angularVelocity += impulse * 0.002;
+        if (overlapX < overlapY) {
+          const direction = dx === 0 ? (i < j ? 1 : -1) : Math.sign(dx);
+          first.x -= direction * overlapX * 0.5;
+          second.x += direction * overlapX * 0.5;
+          const relativeSpeed = (second.vx - first.vx) * direction;
+          if (relativeSpeed < 0) {
+            const impulse = -relativeSpeed * 0.25;
+            first.vx -= direction * impulse;
+            second.vx += direction * impulse;
+          }
+        } else {
+          const upper = first.y <= second.y ? first : second;
+          upper.y -= overlapY;
+          if (upper.vy > 0) upper.vy = 0;
+          upper.vx *= 0.94;
+          upper.grounded = true;
+        }
       }
     }
   }
 }
 
 function updateScore() {
-  if (bodies.length === 0) {
-    return;
-  }
+  const standingBodies = bodies.filter((body) => !body.fallen && body.grounded);
+  if (standingBodies.length === 0) return;
 
-  const highestPoint = Math.min(...bodies.map((body) => body.y - body.radius));
-  const newScore = Math.max(0, Math.floor((groundY - highestPoint) / 10));
-  if (newScore > score) {
-    score = newScore;
-    scoreElement.textContent = String(score);
-  }
+  const highestPoint = Math.min(
+    ...standingBodies.map((body) => body.y - body.height / 2)
+  );
+  score = Math.max(score, Math.floor((groundY - highestPoint) / 10));
+  scoreElement.textContent = String(score);
 }
 
-function checkGameOver(deltaTime) {
-  if (ended) {
-    return;
-  }
-
-  fallenCount = 0;
-  for (const body of bodies) {
-    const isInsidePlatform = body.x + body.radius >= platformLeft &&
-      body.x - body.radius <= platformRight;
-    const isNearlyStill = Math.abs(body.vx) < 8 &&
-      Math.abs(body.vy) < 8 &&
-      body.y + body.radius >= groundY - 2;
-
-    if (!isInsidePlatform && isNearlyStill) {
-      body.offPlatformTime += deltaTime;
-    } else {
-      body.offPlatformTime = 0;
-    }
-
-    if (body.offPlatformTime >= 2) {
-      fallenCount += 1;
-    }
-  }
-
-  if (fallenCount >= 3) {
-    finishGame("タワーが崩れました", "台の外へ落ちた動物が3匹になりました。");
-  }
+function checkGameOver() {
+  if (ended || fallenCount < 3) return;
+  finishGame(gameMode === "online" ? lastDropPlayerNumber : null);
 }
 
-function finishGame(label, message) {
+function finishGame(losingPlayerNumber) {
   ended = true;
   running = false;
-  overlayLabel.textContent = label;
-  overlayTitle.textContent = "ゲームオーバー";
-  overlayMessage.textContent = message;
+  activeAnimal = null;
+  const losingSide = getSideForPlayer(losingPlayerNumber);
+  if (gameMode === "online" && losingSide) {
+    const winnerSide = losingSide === "blue" ? "red" : "blue";
+    overlayLabel.textContent = "MATCH OVER";
+    overlayTitle.textContent = `${getSideName(winnerSide)}の勝ち`;
+    overlayMessage.textContent = `${getSideName(losingSide)}がタワーを崩しました。`;
+    matchStatus.textContent = `${getSideName(winnerSide)}の勝ちです。部屋を退出して再戦できます。`;
+  } else {
+    overlayLabel.textContent = "TOWER FALL";
+    overlayTitle.textContent = "ゲームオーバー";
+    overlayMessage.textContent = "台の外へ動物が3匹落ちました。";
+    matchStatus.textContent = "タワーが崩れました。もう一度挑戦できます。";
+  }
   startButton.textContent = "もう一度あそぶ";
   overlay.hidden = false;
   draw();
+  if (gameMode === "online" && photonClient?.room?.isMasterClient) {
+    publishSnapshot(true);
+  }
 }
 
 function draw() {
   context.clearRect(0, 0, width, height);
   drawBackground();
   drawPlatform();
-
   for (const body of bodies) {
-    drawAnimal(body);
+    if (!body.fallen) drawAnimal(body);
   }
-  if (activeAnimal) {
-    drawAnimal(activeAnimal);
-  }
+  if (activeAnimal && running) drawAnimal(activeAnimal);
 }
 
 function drawBackground() {
   context.fillStyle = "#b9dce2";
   context.fillRect(0, 0, width, height);
-
-  context.fillStyle = "#dfe9da";
-  context.fillRect(0, groundY, width, height - groundY);
 
   context.fillStyle = "rgba(255, 255, 255, 0.55)";
   context.beginPath();
@@ -300,95 +404,539 @@ function drawPlatform() {
 }
 
 function drawAnimal(body) {
+  const halfWidth = body.width / 2;
+  const halfHeight = body.height / 2;
   context.save();
   context.translate(body.x, body.y);
-  context.rotate(body.rotation);
 
   context.fillStyle = "rgba(37, 37, 33, 0.14)";
   context.beginPath();
-  context.ellipse(3, body.radius * 0.9, body.radius * 0.88, body.radius * 0.22, 0, 0, Math.PI * 2);
+  context.ellipse(3, halfHeight * 0.9, halfWidth * 0.85, halfHeight * 0.18, 0, 0, Math.PI * 2);
   context.fill();
 
   context.fillStyle = body.color;
-  context.beginPath();
-  context.arc(0, 0, body.radius, 0, Math.PI * 2);
-  context.fill();
-
   context.strokeStyle = "#252521";
   context.lineWidth = 2;
-  context.stroke();
-
+  if (body.kind === 3) {
+    context.fillStyle = "#e98b62";
+    context.beginPath();
+    context.moveTo(-halfWidth * 0.62, halfHeight * 0.2);
+    context.lineTo(-halfWidth * 1.15, halfHeight * 0.48);
+    context.lineTo(-halfWidth * 0.92, -halfHeight * 0.12);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#fff4df";
+    context.beginPath();
+    context.arc(-halfWidth * 1.02, halfHeight * 0.14, halfWidth * 0.12, 0, Math.PI * 2);
+    context.fill();
+  }
   context.fillStyle = body.color;
   context.beginPath();
-  context.arc(-body.radius * 0.55, -body.radius * 0.68, body.radius * 0.28, 0, Math.PI * 2);
-  context.arc(body.radius * 0.55, -body.radius * 0.68, body.radius * 0.28, 0, Math.PI * 2);
+  if (body.kind === 0 || body.kind === 3) {
+    const earHeight = body.kind === 3 ? 1.02 : 0.88;
+    context.moveTo(-halfWidth * 0.72, -halfHeight * 0.08);
+    context.lineTo(-halfWidth * 0.58, -halfHeight * earHeight);
+    context.lineTo(-halfWidth * 0.12, -halfHeight * 0.54);
+    context.lineTo(halfWidth * 0.12, -halfHeight * 0.54);
+    context.lineTo(halfWidth * 0.58, -halfHeight * earHeight);
+    context.lineTo(halfWidth * 0.72, -halfHeight * 0.08);
+  } else if (body.kind === 1) {
+    context.ellipse(-halfWidth * 0.3, -halfHeight * 0.66, halfWidth * 0.15, halfHeight * 0.45, -0.15, 0, Math.PI * 2);
+    context.ellipse(halfWidth * 0.3, -halfHeight * 0.66, halfWidth * 0.15, halfHeight * 0.45, 0.15, 0, Math.PI * 2);
+  } else if (body.kind === 2) {
+    context.ellipse(-halfWidth * 0.8, -halfHeight * 0.18, halfWidth * 0.22, halfHeight * 0.36, -0.6, 0, Math.PI * 2);
+    context.ellipse(halfWidth * 0.8, -halfHeight * 0.18, halfWidth * 0.22, halfHeight * 0.36, 0.6, 0, Math.PI * 2);
+  }
+  context.ellipse(0, halfHeight * 0.04, halfWidth * 0.86, halfHeight * 0.76, 0, 0, Math.PI * 2);
   context.fill();
   context.stroke();
 
-  context.fillStyle = "#252521";
+  if (body.kind === 4) {
+    context.fillStyle = "#252521";
+    context.beginPath();
+    context.arc(-halfWidth * 0.55, -halfHeight * 0.64, halfWidth * 0.2, 0, Math.PI * 2);
+    context.arc(halfWidth * 0.55, -halfHeight * 0.64, halfWidth * 0.2, 0, Math.PI * 2);
+    context.fill();
+    context.beginPath();
+    context.ellipse(-halfWidth * 0.3, -halfHeight * 0.02, halfWidth * 0.18, halfHeight * 0.2, -0.4, 0, Math.PI * 2);
+    context.ellipse(halfWidth * 0.3, -halfHeight * 0.02, halfWidth * 0.18, halfHeight * 0.2, 0.4, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  context.fillStyle = body.kind === 4 ? "#fff" : "#252521";
   context.beginPath();
-  context.arc(-body.radius * 0.32, -body.radius * 0.08, 2.5, 0, Math.PI * 2);
-  context.arc(body.radius * 0.32, -body.radius * 0.08, 2.5, 0, Math.PI * 2);
+  context.arc(-halfWidth * 0.3, -halfHeight * 0.02, 2.5, 0, Math.PI * 2);
+  context.arc(halfWidth * 0.3, -halfHeight * 0.02, 2.5, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.arc(0, halfHeight * 0.2, Math.min(4, halfWidth * 0.08), 0, Math.PI * 2);
   context.fill();
 
-  context.beginPath();
-  context.arc(0, body.radius * 0.12, body.radius * 0.17, 0, Math.PI * 2);
-  context.fill();
-
-  context.fillStyle = "#252521";
-  context.font = `700 ${Math.max(9, body.radius * 0.38)}px "Noto Sans JP", sans-serif`;
+  context.font = `700 ${Math.max(9, halfHeight * 0.38)}px "Noto Sans JP", sans-serif`;
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText(body.icon, 0, body.radius * 0.48);
-
+  context.fillText(body.icon, 0, halfHeight * 0.48);
   context.restore();
 }
 
-function handlePointer(event) {
-  if (!running) {
+function getActiveRoomPlayers() {
+  return (photonClient?.room?.players || [])
+    .filter((player) => !player.isInactive)
+    .sort((left, right) => left.number - right.number);
+}
+
+function getSideForPlayer(playerNumber) {
+  if (playerNumber === onlinePlayers.blue) return "blue";
+  if (playerNumber === onlinePlayers.red) return "red";
+  return null;
+}
+
+function getSideName(side) {
+  return side === "blue" ? "先手" : "後手";
+}
+
+function getPlayerSideName(playerNumber) {
+  return getSideName(getSideForPlayer(playerNumber));
+}
+
+function getOpponentPlayerNumber(playerNumber) {
+  if (playerNumber === onlinePlayers.blue) return onlinePlayers.red;
+  if (playerNumber === onlinePlayers.red) return onlinePlayers.blue;
+  return null;
+}
+
+function hasCurrentOnlinePlayers() {
+  const players = getActiveRoomPlayers();
+  return (
+    players.length === 2 &&
+    players.map((player) => player.number).join("-") === onlineParticipantsSignature
+  );
+}
+
+function syncOnlinePreview() {
+  if (
+    gameMode !== "online" ||
+    !running ||
+    ended ||
+    !turnReady ||
+    !photonClient ||
+    currentPlayerNumber !== photonClient.localPlayer.number ||
+    pendingOnlineAction
+  ) {
+    if (gameMode === "online") activeAnimal = null;
+    return;
+  }
+  if (!activeAnimal) activeAnimal = createAnimal(width / 2, 72, true);
+}
+
+function setRoomStatus(message) {
+  roomStatus.textContent = message;
+  if (!running) matchStatus.textContent = message;
+}
+
+function renderRoomState(message) {
+  const room = photonClient?.room || null;
+  roomDetails.hidden = !room;
+  if (room) {
+    roomCodeDisplay.textContent = room.name;
+    roomPlayerCount.textContent = `参加人数: ${room.playerCount}/2`;
+  }
+  if (message) setRoomStatus(message);
+
+  createRoomButton.disabled = roomOperationInProgress || Boolean(room);
+  joinRoomForm.querySelector("button").disabled = roomOperationInProgress || Boolean(room);
+  roomCodeInput.disabled = roomOperationInProgress || Boolean(room);
+  leaveRoomButton.hidden = !room;
+  leaveRoomButton.disabled = roomOperationInProgress;
+  startButton.disabled = roomOperationInProgress || Boolean(room);
+}
+
+function roomErrorMessage(error) {
+  if (isRealtimeError(error)) {
+    if (error.code === "roomNotFound") {
+      return "部屋が見つかりません。作成側が待機中か確認し、部屋コードを確かめてください。";
+    }
+    return `Photonエラー (${error.code}): ${error.message}`;
+  }
+  if (error instanceof Error) return error.message;
+  return "原因を特定できないエラーが発生しました。";
+}
+
+function sendPhotonEvent(eventCode, data, options = {}) {
+  try {
+    if (!photonClient?.room) {
+      throw new Error("Photonの対戦部屋に接続されていません。");
+    }
+    if (!photonClient.sendEvent(eventCode, data, { reliable: true, ...options })) {
+      throw new Error("Photonにイベントを送信できませんでした。");
+    }
+    return true;
+  } catch (error) {
+    console.error(error);
+    matchStatus.textContent = `通信エラー: ${roomErrorMessage(error)}`;
+    return false;
+  }
+}
+
+function startOnlineMatchIfReady() {
+  const room = photonClient?.room;
+  if (!room?.isMasterClient) return;
+  const players = getActiveRoomPlayers();
+  if (players.length !== 2) {
+    startAttemptSignature = "";
     return;
   }
 
-  const rect = canvas.getBoundingClientRect();
-  const x = event.clientX - rect.left;
-  const canvasX = (x / rect.width) * width;
+  const signature = players.map((player) => player.number).join("-");
+  if (signature === onlineParticipantsSignature || signature === startAttemptSignature) return;
+  startAttemptSignature = signature;
+  const match = {
+    matchId: Array.from(
+      crypto.getRandomValues(new Uint8Array(12)),
+      (value) => value.toString(16).padStart(2, "0")
+    ).join(""),
+    bluePlayerNumber: players[0].number,
+    redPlayerNumber: players[1].number,
+  };
+  if (!sendPhotonEvent(EVENT_GAME_START, match)) {
+    startAttemptSignature = "";
+    return;
+  }
+  applyOnlineMatchStart(match);
+}
 
-  if (activeAnimal) {
-    activeAnimal.x = Math.max(
-      activeAnimal.radius,
-      Math.min(width - activeAnimal.radius, canvasX)
-    );
+function applyOnlineMatchStart(match) {
+  const playerNumbers = getActiveRoomPlayers().map((player) => player.number);
+  if (
+    typeof match?.matchId !== "string" ||
+    match.matchId.length === 0 ||
+    !Number.isInteger(match.bluePlayerNumber) ||
+    !Number.isInteger(match.redPlayerNumber) ||
+    match.bluePlayerNumber === match.redPlayerNumber ||
+    !playerNumbers.includes(match.bluePlayerNumber) ||
+    !playerNumbers.includes(match.redPlayerNumber) ||
+    !playerNumbers.includes(photonClient?.localPlayer?.number)
+  ) {
+    return;
   }
 
+  gameMode = "online";
+  onlinePlayers = {
+    blue: match.bluePlayerNumber,
+    red: match.redPlayerNumber,
+  };
+  onlineSide = getSideForPlayer(photonClient.localPlayer.number);
+  onlineMatchId = match.matchId;
+  onlineParticipantsSignature = playerNumbers.join("-");
+  startAttemptSignature = onlineParticipantsSignature;
+  currentPlayerNumber = match.bluePlayerNumber;
+  turnReady = true;
+  turnDelay = 0;
+  lastDropPlayerNumber = null;
+  pendingOnlineAction = false;
+  bodies = [];
+  activeAnimal = null;
+  score = 0;
+  animalIndex = 0;
+  fallenCount = 0;
+  ended = false;
+  running = true;
+  scoreElement.textContent = "0";
+  overlay.hidden = true;
+  matchStatus.textContent = `オンライン対戦を開始しました。あなたは${getSideName(onlineSide)}です。`;
+  startAnimationLoop();
+}
+
+function handleOnlineMatchStart({ senderNumber, data }) {
+  if (senderNumber !== photonClient?.room?.masterClientNumber) return;
+  applyOnlineMatchStart(data);
+}
+
+function handleDropRequest({ senderNumber, data }) {
+  if (photonClient?.room?.isMasterClient) {
+    acceptDropRequest(senderNumber, data);
+  }
+}
+
+function isValidBody(body) {
+  return (
+    body &&
+    Number.isInteger(body.kind) &&
+    body.kind >= 0 &&
+    body.kind < animals.length &&
+    typeof body.icon === "string" &&
+    body.icon.length <= 8 &&
+    typeof body.color === "string" &&
+    /^#[0-9a-f]{6}$/i.test(body.color) &&
+    ["x", "y", "width", "height", "vx", "vy"].every((key) =>
+      Number.isFinite(body[key])
+    ) &&
+    body.width >= 20 &&
+    body.width <= 100 &&
+    body.height >= 20 &&
+    body.height <= 100 &&
+    typeof body.fallen === "boolean" &&
+    typeof body.grounded === "boolean"
+  );
+}
+
+function applyOnlineState({ senderNumber, data }) {
+  if (
+    senderNumber !== photonClient?.room?.masterClientNumber ||
+    !onlineMatchId ||
+    data?.matchId !== onlineMatchId ||
+    !Array.isArray(data.bodies) ||
+    data.bodies.length > 200 ||
+    !data.bodies.every(isValidBody) ||
+    !Number.isFinite(data.score) ||
+    !Number.isInteger(data.turn) ||
+    !Number.isInteger(data.currentPlayerNumber) ||
+    ![onlinePlayers.blue, onlinePlayers.red].includes(data.currentPlayerNumber) ||
+    typeof data.turnReady !== "boolean" ||
+    typeof data.ended !== "boolean" ||
+    !Number.isInteger(data.fallenCount)
+  ) {
+    return;
+  }
+
+  bodies = data.bodies.map((body) => ({ ...body }));
+  score = data.score;
+  animalIndex = data.turn;
+  currentPlayerNumber = data.currentPlayerNumber;
+  turnReady = data.turnReady;
+  fallenCount = data.fallenCount;
+  pendingOnlineAction = false;
+  scoreElement.textContent = String(score);
+  if (data.ended && !ended) {
+    ended = true;
+    running = false;
+    activeAnimal = null;
+    const losingSide = getSideForPlayer(data.losingPlayerNumber);
+    const winnerSide = losingSide === "blue" ? "red" : "blue";
+    overlayLabel.textContent = "MATCH OVER";
+    overlayTitle.textContent = `${getSideName(winnerSide)}の勝ち`;
+    overlayMessage.textContent = `${getSideName(losingSide)}がタワーを崩しました。`;
+    startButton.textContent = "もう一度あそぶ";
+    overlay.hidden = false;
+    matchStatus.textContent = `${getSideName(winnerSide)}の勝ちです。部屋を退出して再戦できます。`;
+  } else if (turnReady) {
+    matchStatus.textContent = `第${animalIndex + 1}手。${getPlayerSideName(currentPlayerNumber)}の番です。`;
+  }
+  syncOnlinePreview();
+  draw();
+}
+
+function publishSnapshot(force = false) {
+  if (!photonClient?.room?.isMasterClient || !onlineMatchId) return;
+  const snapshot = {
+    matchId: onlineMatchId,
+    bodies,
+    score,
+    turn: animalIndex,
+    currentPlayerNumber,
+    turnReady,
+    fallenCount,
+    ended,
+    losingPlayerNumber: ended ? lastDropPlayerNumber : null,
+  };
+  if (sendPhotonEvent(EVENT_STATE, snapshot)) {
+    lastSnapshotAt = performance.now();
+  }
+  if (force) lastSnapshotAt = performance.now();
+}
+
+async function getConnectedPhotonClient() {
+  if (!PHOTON_APP_ID) {
+    throw new Error("Photon App IDが未設定です。.env.localにVITE_PHOTON_APP_IDを設定してください。");
+  }
+
+  if (!photonClient) {
+    photonClient = await createRealtimeClient({
+      appId: PHOTON_APP_ID,
+      appVersion: PHOTON_APP_VERSION,
+      regionSelection: "select",
+    });
+    photonClient.on("playerJoined", ({ player }) => {
+      if (player.number === photonClient.localPlayer.number) return;
+      renderRoomState("対戦相手が参加しました。対局を準備しています。");
+      startOnlineMatchIfReady();
+    });
+    photonClient.on("playerLeft", ({ playerNumber, isInactive }) => {
+      if (playerNumber === photonClient.localPlayer.number) return;
+      const message = isInactive
+        ? "対戦相手の接続が切れました。再接続を待っています。"
+        : "対戦相手が部屋を退出しました。対局を終了します。";
+      if (onlineMatchId) {
+        running = false;
+        pendingOnlineAction = false;
+        activeAnimal = null;
+      }
+      setRoomStatus(message);
+      renderRoomState();
+    });
+    photonClient.on("roomJoined", () => {
+      renderRoomState("部屋に参加しました。対戦相手の参加を待っています。");
+      startOnlineMatchIfReady();
+    });
+    photonClient.on("roomLeft", () => {
+      resetOnlineMatch();
+      overlay.hidden = false;
+      startButton.textContent = "ひとりで遊ぶ";
+      renderRoomState("部屋を退出しました。");
+    });
+    photonClient.on("masterClientChanged", () => {
+      startAttemptSignature = "";
+      startOnlineMatchIfReady();
+      if (photonClient.room?.isMasterClient) publishSnapshot(true);
+    });
+    photonClient.on("disconnected", () => {
+      if (!onlineMatchId) return;
+      running = false;
+      pendingOnlineAction = false;
+      matchStatus.textContent = "Photonとの接続が切れました。対局を一時停止しています。";
+    });
+    photonClient.onEvent(EVENT_GAME_START, handleOnlineMatchStart);
+    photonClient.onEvent(EVENT_DROP_REQUEST, handleDropRequest);
+    photonClient.onEvent(EVENT_STATE, applyOnlineState);
+  }
+
+  if (!photonClient.isConnected) {
+    const regionsPromise = photonClient.availableRegions();
+    const connectionResultPromise = photonClient.connect().then(
+      () => ({ success: true }),
+      (error) => ({ success: false, error })
+    );
+    try {
+      const regions = await regionsPromise;
+      if (!regions.some(({ code }) => code.toLowerCase() === PHOTON_REGION)) {
+        throw new Error("Photon Dashboardで東京リージョン（jp）を有効にしてください。");
+      }
+      await photonClient.selectRegion(PHOTON_REGION);
+      const connectionResult = await connectionResultPromise;
+      if (!connectionResult.success) throw connectionResult.error;
+    } catch (error) {
+      photonClient.dispose();
+      photonClient = undefined;
+      throw error;
+    }
+  }
+  return photonClient;
+}
+
+function createRoomCode() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), (value) =>
+    ROOM_CODE_ALPHABET[value & 31]
+  ).join("");
+}
+
+async function runRoomOperation(operation) {
+  if (roomOperationInProgress) return;
+  roomOperationInProgress = true;
+  renderRoomState("Photonに接続しています。");
+  try {
+    await operation();
+  } catch (error) {
+    console.error(error);
+    renderRoomState(roomErrorMessage(error));
+  } finally {
+    roomOperationInProgress = false;
+    renderRoomState();
+  }
+}
+
+async function createPhotonRoom() {
+  await runRoomOperation(async () => {
+    const client = await getConnectedPhotonClient();
+    const roomCode = createRoomCode();
+    await client.createRoom(roomCode, { maxPlayers: 2, isVisible: false });
+    roomCodeInput.value = roomCode;
+    renderRoomState("部屋を作成しました。コードを共有して、対戦相手を待ってください。");
+  });
+}
+
+async function joinPhotonRoom(event) {
+  event.preventDefault();
+  const roomCode = roomCodeInput.value.trim().replace(/[\s-]/g, "").toUpperCase();
+  if (!/^[A-Z0-9]{6,12}$/.test(roomCode)) {
+    renderRoomState("部屋コードは半角英数字6〜12文字で入力してください。");
+    roomCodeInput.focus();
+    return;
+  }
+  await runRoomOperation(async () => {
+    const client = await getConnectedPhotonClient();
+    await client.joinRoom(roomCode);
+    renderRoomState("部屋に参加しました。対局の準備をしています。");
+  });
+}
+
+async function leavePhotonRoom() {
+  await runRoomOperation(async () => {
+    if (!photonClient?.room) return;
+    await photonClient.leaveRoom();
+    resetOnlineMatch();
+    overlay.hidden = false;
+    startButton.textContent = "ひとりで遊ぶ";
+    renderRoomState("部屋を退出しました。");
+  });
+}
+
+async function copyRoomCode() {
+  try {
+    await navigator.clipboard.writeText(roomCodeDisplay.textContent);
+    renderRoomState("部屋コードをコピーしました。");
+  } catch (error) {
+    console.error(error);
+    renderRoomState("コピーできませんでした。表示中のコードを手動で共有してください。");
+  }
+}
+
+function handlePointer(event) {
+  if (!canControlActiveAnimal()) return;
+  const rect = canvas.getBoundingClientRect();
+  const canvasX = ((event.clientX - rect.left) / rect.width) * width;
+  activeAnimal.x = Math.max(
+    activeAnimal.width / 2,
+    Math.min(width - activeAnimal.width / 2, canvasX)
+  );
   dropAnimal();
 }
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "ArrowLeft") {
     leftPressed = true;
+    if (gameMode === "online") moveActiveAnimal(-10);
   }
   if (event.key === "ArrowRight") {
     rightPressed = true;
+    if (gameMode === "online") moveActiveAnimal(10);
   }
   if (event.code === "Space") {
     event.preventDefault();
     dropAnimal();
   }
-  if (event.key === "Enter" && !running) {
-    resetGame();
+  if (event.key === "Enter" && !running && !photonClient?.room) {
+    startLocalGame();
   }
 });
 
 window.addEventListener("keyup", (event) => {
-  if (event.key === "ArrowLeft") {
-    leftPressed = false;
-  }
-  if (event.key === "ArrowRight") {
-    rightPressed = false;
-  }
+  if (event.key === "ArrowLeft") leftPressed = false;
+  if (event.key === "ArrowRight") rightPressed = false;
 });
 
 canvas.addEventListener("pointerdown", handlePointer);
-startButton.addEventListener("click", resetGame);
+startButton.addEventListener("click", startLocalGame);
+createRoomButton.addEventListener("click", createPhotonRoom);
+joinRoomForm.addEventListener("submit", joinPhotonRoom);
+copyRoomCodeButton.addEventListener("click", copyRoomCode);
+leaveRoomButton.addEventListener("click", leavePhotonRoom);
 
+function initializeRoomControls() {
+  roomDetails.hidden = true;
+  leaveRoomButton.hidden = true;
+  renderRoomState("まだPhotonに接続していません。");
+}
+
+initializeRoomControls();
 draw();

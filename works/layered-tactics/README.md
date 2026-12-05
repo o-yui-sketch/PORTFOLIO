@@ -135,15 +135,15 @@ Photon SDKはWebAssemblyを含むES moduleのため、`file://`で直接開か�
 
 ### GitHub Pagesへの公開
 
-このリポジトリにはポートフォリオ本体と各作品があるため、ゲーム単体の`dist/`でサイト全体を置き換えるのではなく、GitHub Actionsでポートフォリオのファイルを配置したうえで、ゲームのビルド結果を`works/layered-tactics/`に重ねて公開します。`.github/workflows/deploy-layered-tactics.yml`がこの処理を行います。
+このリポジトリにはポートフォリオ本体と各作品があるため、ゲーム単体の`dist/`でサイト全体を置き換えるのではなく、GitHub Actionsでポートフォリオのファイルを配置したうえで、各ゲームのビルド結果をそれぞれの`works/<project-name>/`に重ねて公開します。`.github/workflows/deploy-layered-tactics.yml`が軍儀とどうぶつバランスをビルド・公開します。
 
-1. 次のソースと設定をGitHubへpushします: `works/layered-tactics/`のHTML / CSS / JavaScript、`package.json`、`package-lock.json`、`vite.config.js`、`.env.example`、公開ワークフロー、およびリポジトリ直下のポートフォリオファイル。
-2. `node_modules/`、`works/layered-tactics/dist/`、`.env.local`はpushしません。`.gitignore`で除外されており、依存パッケージと`dist/`はGitHub Actionsが毎回生成します。したがって、ローカルでbuildして生成物をGitに追加する必要はありません。ローカルの`npm run build`は公開前の確認用です。
+1. 軍儀とどうぶつバランスのソース・設定、公開ワークフロー、およびリポジトリ直下のポートフォリオファイルをGitHubへpushします。
+2. `node_modules/`、各ゲームの`dist/`、`.env.local`はpushしません。`.gitignore`で除外されており、依存パッケージと`dist/`はGitHub Actionsが毎回生成します。したがって、ローカルでbuildして生成物をGitに追加する必要はありません。各プロジェクトのローカル`npm run build`は公開前の確認用です。
 3. GitHubリポジトリの **Settings → Secrets and variables → Actions → Variables** で、`PHOTON_APP_ID`というRepository variableを作成し、Photon DashboardのRealtime App IDを登録します。App IDはブラウザーへ配信される公開識別子であり、秘密鍵ではありません。ワークフローはこの値をViteのビルド時に渡します。
-4. **Settings → Pages → Build and deployment → Source** を **GitHub Actions** に設定します。workflowが実行され、Pagesのデプロイが成功すると、ポートフォリオとゲームが公開されます。workflowは`main`へのpushと手動実行で動きます。
-5. ゲームのURLは公開されたポートフォリオURLの末尾に`/works/layered-tactics/`を加えたものです。`vite.config.js`の相対パス設定により、GitHub Pagesのリポジトリ配下URLでも読み込めます。
+4. **Settings → Pages → Build and deployment → Source** を **GitHub Actions** に設定します。workflowが実行され、Pagesのデプロイが成功すると、ポートフォリオと両ゲームが公開されます。workflowは`main`へのpushと手動実行で動きます。
+5. ゲームのURLは、公開されたポートフォリオURLの末尾に`/works/layered-tactics/`または`/works/animal-tower-battle/`を加えたものです。各`vite.config.js`の相対パス設定により、GitHub Pagesのリポジトリ配下URLでも読み込めます。
 
-Photonの通信はPhoton Cloudが担当し、GitHub PagesはHTML / CSS / JavaScript / WebAssemblyを配信します。オンライン対戦には、公開URL、同一のPhoton Realtime App ID、同じ部屋コードが必要です。全プレイヤーを同じリージョンに接続するため、Photonの東京リージョンを使用します。Photon App IDはブラウザーに配信される公開識別子です。
+Photonの通信はPhoton Cloudが担当し、GitHub PagesはHTML / CSS / JavaScript / WebAssemblyを配信します。オンライン対戦には、公開URL、同一ゲームのPhoton App ID・App Version・部屋コードが必要です。軍儀とどうぶつバランスは同じPhoton App IDを使い、異なるApp Versionで接続先を分離します。全プレイヤーを同じリージョンに接続するため、両ゲームとも東京リージョンを使用します。Photon App IDはブラウザーに配信される公開識別子です。
 
 ## 9. Photonオンライン対戦
 

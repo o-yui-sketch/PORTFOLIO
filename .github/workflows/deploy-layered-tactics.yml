@@ -1,4 +1,4 @@
-name: Deploy portfolio and Gungi to GitHub Pages
+name: Deploy portfolio and games to GitHub Pages
 
 on:
   push:
@@ -41,8 +41,16 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefix works/layered-tactics
 
-      - name: Build game
+      - name: Build Gungi
         run: npm run build --prefix works/layered-tactics
+        env:
+          VITE_PHOTON_APP_ID: ${{ vars.PHOTON_APP_ID }}
+
+      - name: Install Animal Tower Battle dependencies
+        run: npm ci --prefix works/animal-tower-battle
+
+      - name: Build Animal Tower Battle
+        run: npm run build --prefix works/animal-tower-battle
         env:
           VITE_PHOTON_APP_ID: ${{ vars.PHOTON_APP_ID }}
 
@@ -51,6 +59,7 @@ jobs:
           mkdir -p _site
           git archive --format=tar HEAD index.html style.css works | tar -xf - -C _site
           cp -R works/layered-tactics/dist/. _site/works/layered-tactics/
+          cp -R works/animal-tower-battle/dist/. _site/works/animal-tower-battle/
           touch _site/.nojekyll
 
       - name: Configure Pages

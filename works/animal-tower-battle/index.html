@@ -24,21 +24,55 @@
           <span>スコア</span>
           <strong id="score">0</strong>
         </div>
+        <button id="leave-room-button" type="button" hidden>部屋を退出</button>
       </section>
+
+      <p class="match-status" id="match-status" role="status" aria-live="polite">
+        ひとりで遊ぶか、部屋を作って対戦できます。
+      </p>
 
       <section class="game-shell" aria-label="ゲーム画面">
         <canvas id="game-canvas" width="420" height="600" aria-label="動物を積み上げるゲーム"></canvas>
         <div class="game-overlay" id="game-overlay">
           <p class="overlay-label" id="overlay-label">READY?</p>
           <h2 id="overlay-title">タワーを作ろう</h2>
-          <p id="overlay-message">動物をうまく積み上げて、できるだけ高く育てよう。</p>
-          <button id="start-button" type="button">ゲームスタート</button>
+          <p id="overlay-message">同じタワーに交互に動物を積み上げ、崩した側が負けです。</p>
+          <div class="room-controls">
+            <button id="create-room-button" type="button">部屋を作る</button>
+            <form id="join-room-form">
+              <label class="visually-hidden" for="room-code-input">部屋コード</label>
+              <input
+                id="room-code-input"
+                name="room-code"
+                type="text"
+                inputmode="text"
+                autocomplete="off"
+                autocapitalize="characters"
+                maxlength="12"
+                placeholder="部屋コード"
+                aria-describedby="room-status"
+                required
+              >
+              <button type="submit">部屋に参加</button>
+            </form>
+          </div>
+          <p id="room-status" class="room-status" role="status" aria-live="polite">
+            まだPhotonに接続していません。
+          </p>
+          <section id="room-details" class="room-details" aria-label="部屋の情報" hidden>
+            <p>部屋コード: <strong id="room-code-display"></strong></p>
+            <button id="copy-room-code-button" type="button">コードをコピー</button>
+            <p id="room-player-count"></p>
+          </section>
+          <button id="start-button" type="button">ひとりで遊ぶ</button>
         </div>
       </section>
 
       <div class="game-controls" aria-label="操作方法">
-        <p><span class="key">←</span><span class="key">→</span> または <span class="key">クリック</span>で移動</p>
-        <p><span class="key">スペース</span> または画面タップで落とす</p>
+        <p><span class="key">←</span><span class="key">→</span>で移動</p>
+        <p><span class="key">クリック</span> / 画面タップで位置を決めて落下</p>
+        <p><span class="key">スペース</span>で落下</p>
+        <p>オンライン対戦では、手番の人が動物を落とします。</p>
       </div>
     </main>
 
@@ -47,6 +81,6 @@
       <span>PORTFOLIO / ANIMAL TOWER</span>
     </footer>
 
-    <script src="app.js"></script>
+    <script type="module" src="./app.js"></script>
   </body>
 </html>

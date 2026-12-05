@@ -96,6 +96,45 @@ a {
   line-height: 1;
 }
 
+#leave-room-button,
+.room-controls button,
+.room-details button,
+.game-overlay button {
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+#leave-room-button:hover,
+#leave-room-button:focus-visible,
+.room-controls button:hover,
+.room-controls button:focus-visible,
+.room-details button:hover,
+.room-details button:focus-visible,
+.game-overlay button:hover,
+.game-overlay button:focus-visible {
+  border-color: var(--orange);
+  background: var(--orange);
+  outline: none;
+}
+
+#leave-room-button[hidden] {
+  display: none;
+}
+
+.match-status {
+  min-height: 20px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
 .game-shell {
   position: relative;
   overflow: hidden;
@@ -117,6 +156,7 @@ a {
 .game-overlay {
   position: absolute;
   inset: 0;
+  overflow-y: auto;
   display: grid;
   align-content: center;
   justify-items: center;
@@ -152,22 +192,78 @@ a {
   line-height: 1.9;
 }
 
-.game-overlay button {
-  min-height: 44px;
-  padding: 11px 18px;
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: #fff;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
+.room-controls {
+  display: grid;
+  width: min(280px, 100%);
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
-.game-overlay button:hover,
+.room-controls form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.room-controls input {
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}
+
+.room-controls input:focus-visible,
+.room-controls button:focus-visible,
+.room-details button:focus-visible,
+#leave-room-button:focus-visible,
 .game-overlay button:focus-visible {
-  border-color: var(--orange);
-  background: var(--orange);
-  outline: none;
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.room-status,
+.room-details {
+  max-width: 280px;
+  margin: 0 0 12px;
+  color: #64635d;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.room-status:empty,
+.room-details[hidden] {
+  display: none;
+}
+
+.room-details p {
+  margin: 3px 0;
+}
+
+.room-details button {
+  min-height: 34px;
+  padding: 6px 10px;
+}
+
+.game-overlay button:disabled,
+.room-controls button:disabled,
+#leave-room-button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 
 .game-controls {
@@ -212,6 +308,8 @@ a {
 
   .game-heading {
     align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .game-heading h1 {
@@ -220,6 +318,10 @@ a {
 
   .score-panel {
     min-width: 76px;
+  }
+
+  .game-heading #leave-room-button {
+    margin-left: auto;
   }
 
   .game-controls {

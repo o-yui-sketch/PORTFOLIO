@@ -8,3 +8,6 @@
 /works/layered-tactics/.env.local
 /works/layered-tactics/node_modules/
 /works/layered-tactics/dist/
+/works/animal-tower-battle/.env.local
+/works/animal-tower-battle/node_modules/
+/works/animal-tower-battle/dist/
