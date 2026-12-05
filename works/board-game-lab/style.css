@@ -1,0 +1,255 @@
+:root {
+  color-scheme: light;
+  --paper: #f5f3ed;
+  --ink: #252521;
+  --muted: #77766f;
+  --orange: #e8643d;
+  --line: #dedbd2;
+  --soft: #eeece4;
+  font-family: "DM Sans", "Noto Sans JP", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.project-header,
+.project-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px max(8%, calc((100% - 1040px) / 2));
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  letter-spacing: 0.8px;
+}
+
+.project-footer {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+
+.back-link:hover {
+  color: var(--orange);
+}
+
+.project-label {
+  color: var(--muted);
+}
+
+.project-hero,
+.requirements,
+.design-section,
+.technology-note {
+  width: min(840px, 84%);
+  margin: 0 auto;
+}
+
+.project-hero {
+  padding: 100px 0 74px;
+}
+
+.eyebrow {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.6px;
+}
+
+.status {
+  display: inline-block;
+  margin: 0 0 16px;
+  padding: 6px 10px;
+  border: 1px solid #d5a28e;
+  border-radius: 20px;
+  color: #995035;
+  font-size: 10px;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+.project-hero h1 {
+  margin-bottom: 20px;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: clamp(38px, 7vw, 64px);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  line-height: 1.5;
+}
+
+.project-lead,
+.section-heading > p:last-child,
+.decision-list p,
+.technology-note > p:last-child {
+  color: #64635d;
+  font-size: 12px;
+  line-height: 2;
+}
+
+.project-lead {
+  max-width: 600px;
+}
+
+.requirements,
+.design-section,
+.technology-note {
+  padding: 68px 0;
+  border-top: 1px solid var(--line);
+}
+
+.section-heading h2,
+.technology-note h2 {
+  margin-bottom: 24px;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: clamp(24px, 4vw, 34px);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.requirement-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  border: 1px solid var(--line);
+  background: var(--line);
+}
+
+.requirement-grid > div {
+  min-height: 100px;
+  padding: 20px;
+  background: #f8f7f2;
+}
+
+.requirement-grid dt {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.requirement-grid dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.decision-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decision-list li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+
+.decision-number {
+  color: var(--orange);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.decision-list h3 {
+  margin-bottom: 7px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.decision-list p {
+  margin-bottom: 0;
+  font-size: 11px;
+}
+
+.decision-status {
+  padding: 5px 8px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.technology-note {
+  margin-bottom: 20px;
+}
+
+.technology-note > p:last-child {
+  max-width: 640px;
+  margin-bottom: 0;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 4px;
+}
+
+@media (max-width: 600px) {
+  .project-header,
+  .project-footer {
+    padding: 20px 8%;
+  }
+
+  .project-label {
+    font-size: 8px;
+  }
+
+  .project-hero {
+    padding: 74px 0 56px;
+  }
+
+  .requirements,
+  .design-section,
+  .technology-note {
+    padding: 52px 0;
+  }
+
+  .requirement-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .requirement-grid > div {
+    min-height: 0;
+  }
+
+  .decision-list li {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .decision-status {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
