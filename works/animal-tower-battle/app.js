@@ -1,4 +1,7 @@
 import { createRealtimeClient, isRealtimeError } from "@photonengine/realtime-core";
+import Matter from "matter-js";
+
+const { Bodies, Body, Composite, Engine, Sleeping } = Matter;
 
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
@@ -35,11 +38,41 @@ const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const SNAPSHOT_INTERVAL = 100;
 const TURN_DELAY = 1.6;
 const animals = [
-  { icon: "ねこ", color: "#f2b96f", width: 52, height: 44 },
-  { icon: "うさぎ", color: "#eee7df", width: 44, height: 54 },
-  { icon: "いぬ", color: "#b8d18b", width: 56, height: 42 },
-  { icon: "きつね", color: "#e98b62", width: 54, height: 44 },
-  { icon: "ぱんだ", color: "#dce1de", width: 52, height: 46 },
+  {
+    icon: "ねこ",
+    color: "#f2b96f",
+    width: 54,
+    height: 46,
+    shape: [[-0.72, -0.28], [-0.5, -0.68], [0.5, -0.68], [0.72, -0.28], [0.62, 0.38], [0.38, 0.64], [-0.38, 0.64], [-0.62, 0.38]],
+  },
+  {
+    icon: "うさぎ",
+    color: "#eee7df",
+    width: 42,
+    height: 62,
+    shape: [[-0.52, -0.72], [0.52, -0.72], [0.64, -0.2], [0.54, 0.48], [0.28, 0.72], [-0.28, 0.72], [-0.54, 0.48], [-0.64, -0.2]],
+  },
+  {
+    icon: "いぬ",
+    color: "#b8d18b",
+    width: 62,
+    height: 42,
+    shape: [[-0.78, -0.34], [-0.56, -0.62], [0.56, -0.62], [0.78, -0.34], [0.78, 0.34], [0.52, 0.62], [-0.52, 0.62], [-0.78, 0.34]],
+  },
+  {
+    icon: "きつね",
+    color: "#e98b62",
+    width: 58,
+    height: 46,
+    shape: [[-0.72, -0.34], [-0.48, -0.68], [0.34, -0.58], [0.78, -0.08], [0.48, 0.52], [-0.42, 0.64], [-0.78, 0.12]],
+  },
+  {
+    icon: "ぱんだ",
+    color: "#dce1de",
+    width: 52,
+    height: 52,
+    shape: [[-0.5, -0.62], [0.5, -0.62], [0.72, -0.34], [0.72, 0.34], [0.5, 0.62], [-0.5, 0.62], [-0.72, 0.34], [-0.72, -0.34]],
+  },
 ];
 
 let bodies = [];
@@ -68,6 +101,7 @@ let turnDelay = 0;
 let lastDropPlayerNumber = null;
 let pendingOnlineAction = false;
 let lastSnapshotAt = 0;
+let engine;
 
 function createAnimal(x, y, preview = false) {
   const kind = animalIndex % animals.length;
@@ -79,14 +113,52 @@ function createAnimal(x, y, preview = false) {
     y,
     width: species.width + sizeBoost,
     height: species.height + sizeBoost * 0.7,
+    angle: 0,
     vx: 0,
     vy: 0,
+    angularVelocity: 0,
     kind,
     icon: species.icon,
     color: species.color,
     fallen: false,
     grounded: false,
+    physics: null,
   };
+}
+
+function resetPhysicsWorld() {
+  engine = Engine.create({ enableSleeping: true });
+  engine.gravity.y = 1;
+  engine.gravity.scale = 0.001;
+  const platform = Bodies.rectangle(
+    (platformLeft + platformRight) / 2,
+    groundY + 9,
+    platformRight - platformLeft + 24,
+    18,
+    { isStatic: true, friction: 0.65, frictionStatic: 0.75, restitution: 0 }
+  );
+  Composite.add(engine.world, platform);
+}
+
+function createPhysicsBody(animal) {
+  const shape = animals[animal.kind].shape.map(([x, y]) => ({
+    x: x * animal.width / 2,
+    y: y * animal.height / 2,
+  }));
+  return Bodies.fromVertices(animal.x, animal.y, [shape], {
+    density: 0.001,
+    friction: 0.58,
+    frictionStatic: 0.7,
+    frictionAir: 0.018,
+    restitution: 0.02,
+    slop: 0.02,
+  });
+}
+
+function addAnimalBody(animal) {
+  animal.physics = createPhysicsBody(animal);
+  Composite.add(engine.world, animal.physics);
+  bodies.push(animal);
 }
 
 function resetOnlineMatch() {
@@ -109,11 +181,12 @@ function resetOnlineMatch() {
 
 function startLocalGame() {
   resetOnlineMatch();
+  resetPhysicsWorld();
   gameMode = "local";
   score = 0;
   animalIndex = 0;
   bodies = [];
-  activeAnimal = createAnimal(width / 2, 72);
+  activeAnimal = createAnimal(width / 2, 72, true);
   ended = false;
   running = true;
   dropCooldown = 0;
@@ -175,7 +248,7 @@ function dropAnimal() {
     return;
   }
 
-  bodies.push(createAnimal(activeAnimal.x, activeAnimal.y));
+  addAnimalBody(createAnimal(activeAnimal.x, activeAnimal.y));
   activeAnimal = null;
   dropCooldown = TURN_DELAY;
 }
@@ -195,9 +268,10 @@ function acceptDropRequest(senderNumber, request) {
     return;
   }
 
-  const halfWidth = animals[animalIndex % animals.length].width / 2;
+  const species = animals[animalIndex % animals.length];
+  const halfWidth = (species.width + Math.min(score, 12) * 0.25) / 2;
   const x = Math.max(halfWidth, Math.min(width - halfWidth, request.x));
-  bodies.push(createAnimal(x, 72));
+  addAnimalBody(createAnimal(x, 72));
   activeAnimal = null;
   lastDropPlayerNumber = senderNumber;
   turnReady = false;
@@ -213,7 +287,7 @@ function update(timestamp) {
     return;
   }
 
-  const dt = Math.min((timestamp - lastTime) / 1000, 0.02);
+  const dt = Math.min((timestamp - lastTime) / 1000, 1 / 60);
   lastTime = timestamp;
 
   if (gameMode === "local") {
@@ -222,7 +296,7 @@ function update(timestamp) {
       if (leftPressed) moveActiveAnimal(-150 * dt);
       if (rightPressed) moveActiveAnimal(150 * dt);
     } else if (dropCooldown === 0 && !ended) {
-      activeAnimal = createAnimal(width / 2, 72);
+      activeAnimal = createAnimal(width / 2, 72, true);
     }
     updatePhysics(dt);
     updateScore();
@@ -255,88 +329,36 @@ function update(timestamp) {
 }
 
 function updatePhysics(dt) {
+  Engine.update(engine, dt * 1000);
   for (const body of bodies) {
     if (body.fallen) continue;
-    body.grounded = false;
-    const previousBottom = body.y + body.height / 2;
-    body.vy += 720 * dt;
-    body.x += body.vx * dt;
-    body.y += body.vy * dt;
-    body.vx *= Math.pow(0.994, dt * 60);
-
-    const overlapsPlatform =
-      body.x + body.width / 2 > platformLeft &&
-      body.x - body.width / 2 < platformRight;
+    const physics = body.physics;
+    body.x = physics.position.x;
+    body.y = physics.position.y;
+    body.angle = physics.angle;
+    body.vx = physics.velocity.x;
+    body.vy = physics.velocity.y;
+    body.angularVelocity = physics.angularVelocity;
+    body.grounded = physics.isSleeping;
     if (
-      overlapsPlatform &&
-      previousBottom <= groundY &&
-      body.y + body.height / 2 >= groundY
-    ) {
-      body.y = groundY - body.height / 2;
-      body.vy = 0;
-      body.vx *= 0.78;
-      body.grounded = true;
-    }
-  }
-
-  resolveCollisions();
-  for (const body of bodies) {
-    if (
-      !body.fallen &&
-      (body.y - body.height / 2 > height ||
-        body.x + body.width / 2 < 0 ||
-        body.x - body.width / 2 > width)
+      physics.bounds.min.y > height + body.height ||
+      physics.bounds.max.x < 0 ||
+      physics.bounds.min.x > width
     ) {
       body.fallen = true;
+      Composite.remove(engine.world, physics);
       fallenCount += 1;
     }
   }
 }
 
-function resolveCollisions() {
-  for (let pass = 0; pass < 2; pass += 1) {
-    for (let i = 0; i < bodies.length; i += 1) {
-      const first = bodies[i];
-      if (first.fallen) continue;
-      for (let j = i + 1; j < bodies.length; j += 1) {
-        const second = bodies[j];
-        if (second.fallen) continue;
-
-        const dx = second.x - first.x;
-        const dy = second.y - first.y;
-        const overlapX = (first.width + second.width) / 2 - Math.abs(dx);
-        const overlapY = (first.height + second.height) / 2 - Math.abs(dy);
-        if (overlapX <= 0 || overlapY <= 0) continue;
-
-        if (overlapX < overlapY) {
-          const direction = dx === 0 ? (i < j ? 1 : -1) : Math.sign(dx);
-          first.x -= direction * overlapX * 0.5;
-          second.x += direction * overlapX * 0.5;
-          const relativeSpeed = (second.vx - first.vx) * direction;
-          if (relativeSpeed < 0) {
-            const impulse = -relativeSpeed * 0.25;
-            first.vx -= direction * impulse;
-            second.vx += direction * impulse;
-          }
-        } else {
-          const upper = first.y <= second.y ? first : second;
-          upper.y -= overlapY;
-          if (upper.vy > 0) upper.vy = 0;
-          upper.vx *= 0.94;
-          upper.grounded = true;
-        }
-      }
-    }
-  }
-}
-
 function updateScore() {
-  const standingBodies = bodies.filter((body) => !body.fallen && body.grounded);
+  const standingBodies = bodies.filter(
+    (body) => !body.fallen && body.physics?.isSleeping
+  );
   if (standingBodies.length === 0) return;
 
-  const highestPoint = Math.min(
-    ...standingBodies.map((body) => body.y - body.height / 2)
-  );
+  const highestPoint = Math.min(...standingBodies.map((body) => body.physics.bounds.min.y));
   score = Math.max(score, Math.floor((groundY - highestPoint) / 10));
   scoreElement.textContent = String(score);
 }
@@ -406,58 +428,79 @@ function drawPlatform() {
 function drawAnimal(body) {
   const halfWidth = body.width / 2;
   const halfHeight = body.height / 2;
+  const species = animals[body.kind];
   context.save();
   context.translate(body.x, body.y);
+  context.rotate(body.angle || 0);
 
   context.fillStyle = "rgba(37, 37, 33, 0.14)";
   context.beginPath();
-  context.ellipse(3, halfHeight * 0.9, halfWidth * 0.85, halfHeight * 0.18, 0, 0, Math.PI * 2);
+  context.ellipse(3, halfHeight * 0.78, halfWidth * 0.85, halfHeight * 0.18, 0, 0, Math.PI * 2);
   context.fill();
 
   context.fillStyle = body.color;
   context.strokeStyle = "#252521";
   context.lineWidth = 2;
-  if (body.kind === 3) {
-    context.fillStyle = "#e98b62";
+  if (body.kind === 0) {
     context.beginPath();
-    context.moveTo(-halfWidth * 0.62, halfHeight * 0.2);
-    context.lineTo(-halfWidth * 1.15, halfHeight * 0.48);
-    context.lineTo(-halfWidth * 0.92, -halfHeight * 0.12);
+    context.moveTo(-halfWidth * 0.52, -halfHeight * 0.45);
+    context.lineTo(-halfWidth * 0.47, -halfHeight * 1.05);
+    context.lineTo(-halfWidth * 0.08, -halfHeight * 0.55);
+    context.moveTo(halfWidth * 0.08, -halfHeight * 0.55);
+    context.lineTo(halfWidth * 0.47, -halfHeight * 1.05);
+    context.lineTo(halfWidth * 0.52, -halfHeight * 0.45);
+    context.closePath();
+    context.fill();
+    context.stroke();
+  } else if (body.kind === 1) {
+    context.beginPath();
+    context.ellipse(-halfWidth * 0.3, -halfHeight * 0.78, halfWidth * 0.17, halfHeight * 0.48, -0.12, 0, Math.PI * 2);
+    context.ellipse(halfWidth * 0.3, -halfHeight * 0.78, halfWidth * 0.17, halfHeight * 0.48, 0.12, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#df9fa4";
+    context.beginPath();
+    context.ellipse(-halfWidth * 0.3, -halfHeight * 0.78, halfWidth * 0.07, halfHeight * 0.32, -0.12, 0, Math.PI * 2);
+    context.ellipse(halfWidth * 0.3, -halfHeight * 0.78, halfWidth * 0.07, halfHeight * 0.32, 0.12, 0, Math.PI * 2);
+    context.fill();
+  } else if (body.kind === 2) {
+    context.beginPath();
+    context.ellipse(-halfWidth * 0.78, -halfHeight * 0.1, halfWidth * 0.2, halfHeight * 0.38, -0.45, 0, Math.PI * 2);
+    context.ellipse(halfWidth * 0.78, -halfHeight * 0.1, halfWidth * 0.2, halfHeight * 0.38, 0.45, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+  } else if (body.kind === 3) {
+    context.beginPath();
+    context.moveTo(-halfWidth * 0.55, halfHeight * 0.06);
+    context.lineTo(-halfWidth * 1.08, halfHeight * 0.48);
+    context.lineTo(-halfWidth * 0.86, -halfHeight * 0.08);
     context.closePath();
     context.fill();
     context.stroke();
     context.fillStyle = "#fff4df";
     context.beginPath();
-    context.arc(-halfWidth * 1.02, halfHeight * 0.14, halfWidth * 0.12, 0, Math.PI * 2);
+    context.arc(-halfWidth * 0.98, halfHeight * 0.22, halfWidth * 0.1, 0, Math.PI * 2);
+    context.fill();
+  } else {
+    context.fillStyle = "#252521";
+    context.beginPath();
+    context.arc(-halfWidth * 0.58, -halfHeight * 0.52, halfWidth * 0.2, 0, Math.PI * 2);
+    context.arc(halfWidth * 0.58, -halfHeight * 0.52, halfWidth * 0.2, 0, Math.PI * 2);
     context.fill();
   }
+
   context.fillStyle = body.color;
   context.beginPath();
-  if (body.kind === 0 || body.kind === 3) {
-    const earHeight = body.kind === 3 ? 1.02 : 0.88;
-    context.moveTo(-halfWidth * 0.72, -halfHeight * 0.08);
-    context.lineTo(-halfWidth * 0.58, -halfHeight * earHeight);
-    context.lineTo(-halfWidth * 0.12, -halfHeight * 0.54);
-    context.lineTo(halfWidth * 0.12, -halfHeight * 0.54);
-    context.lineTo(halfWidth * 0.58, -halfHeight * earHeight);
-    context.lineTo(halfWidth * 0.72, -halfHeight * 0.08);
-  } else if (body.kind === 1) {
-    context.ellipse(-halfWidth * 0.3, -halfHeight * 0.66, halfWidth * 0.15, halfHeight * 0.45, -0.15, 0, Math.PI * 2);
-    context.ellipse(halfWidth * 0.3, -halfHeight * 0.66, halfWidth * 0.15, halfHeight * 0.45, 0.15, 0, Math.PI * 2);
-  } else if (body.kind === 2) {
-    context.ellipse(-halfWidth * 0.8, -halfHeight * 0.18, halfWidth * 0.22, halfHeight * 0.36, -0.6, 0, Math.PI * 2);
-    context.ellipse(halfWidth * 0.8, -halfHeight * 0.18, halfWidth * 0.22, halfHeight * 0.36, 0.6, 0, Math.PI * 2);
+  context.moveTo(species.shape[0][0] * halfWidth, species.shape[0][1] * halfHeight);
+  for (const [x, y] of species.shape.slice(1)) {
+    context.lineTo(x * halfWidth, y * halfHeight);
   }
-  context.ellipse(0, halfHeight * 0.04, halfWidth * 0.86, halfHeight * 0.76, 0, 0, Math.PI * 2);
+  context.closePath();
   context.fill();
   context.stroke();
 
   if (body.kind === 4) {
     context.fillStyle = "#252521";
-    context.beginPath();
-    context.arc(-halfWidth * 0.55, -halfHeight * 0.64, halfWidth * 0.2, 0, Math.PI * 2);
-    context.arc(halfWidth * 0.55, -halfHeight * 0.64, halfWidth * 0.2, 0, Math.PI * 2);
-    context.fill();
     context.beginPath();
     context.ellipse(-halfWidth * 0.3, -halfHeight * 0.02, halfWidth * 0.18, halfHeight * 0.2, -0.4, 0, Math.PI * 2);
     context.ellipse(halfWidth * 0.3, -halfHeight * 0.02, halfWidth * 0.18, halfHeight * 0.2, 0.4, 0, Math.PI * 2);
@@ -635,6 +678,7 @@ function applyOnlineMatchStart(match) {
   turnDelay = 0;
   lastDropPlayerNumber = null;
   pendingOnlineAction = false;
+  resetPhysicsWorld();
   bodies = [];
   activeAnimal = null;
   score = 0;
@@ -665,11 +709,7 @@ function isValidBody(body) {
     Number.isInteger(body.kind) &&
     body.kind >= 0 &&
     body.kind < animals.length &&
-    typeof body.icon === "string" &&
-    body.icon.length <= 8 &&
-    typeof body.color === "string" &&
-    /^#[0-9a-f]{6}$/i.test(body.color) &&
-    ["x", "y", "width", "height", "vx", "vy"].every((key) =>
+    ["x", "y", "width", "height", "angle", "vx", "vy", "angularVelocity"].every((key) =>
       Number.isFinite(body[key])
     ) &&
     body.width >= 20 &&
@@ -677,8 +717,78 @@ function isValidBody(body) {
     body.height >= 20 &&
     body.height <= 100 &&
     typeof body.fallen === "boolean" &&
-    typeof body.grounded === "boolean"
+    typeof body.sleeping === "boolean"
   );
+}
+
+function createAnimalFromSnapshot(state) {
+  const species = animals[state.kind];
+  const animal = {
+    x: state.x,
+    y: state.y,
+    width: state.width,
+    height: state.height,
+    angle: state.angle,
+    vx: state.vx,
+    vy: state.vy,
+    angularVelocity: state.angularVelocity,
+    kind: state.kind,
+    icon: species.icon,
+    color: species.color,
+    fallen: state.fallen,
+    grounded: state.sleeping,
+    physics: null,
+  };
+  animal.physics = createPhysicsBody(animal);
+  Body.setAngle(animal.physics, state.angle);
+  Body.setVelocity(animal.physics, { x: state.vx, y: state.vy });
+  Body.setAngularVelocity(animal.physics, state.angularVelocity);
+  Sleeping.set(animal.physics, state.sleeping);
+  if (!animal.fallen) Composite.add(engine.world, animal.physics);
+  return animal;
+}
+
+function applyBodySnapshots(states) {
+  const needsRebuild =
+    states.length !== bodies.length ||
+    states.some(
+      (state, index) =>
+        !bodies[index] ||
+        bodies[index].kind !== state.kind ||
+        bodies[index].width !== state.width ||
+        bodies[index].height !== state.height
+    );
+
+  if (needsRebuild) {
+    resetPhysicsWorld();
+    bodies = states.map(createAnimalFromSnapshot);
+    return;
+  }
+
+  for (let index = 0; index < states.length; index += 1) {
+    const state = states[index];
+    const animal = bodies[index];
+    if (animal.fallen !== state.fallen) {
+      if (state.fallen) {
+        Composite.remove(engine.world, animal.physics);
+      } else {
+        Composite.add(engine.world, animal.physics);
+      }
+    }
+    Body.setPosition(animal.physics, { x: state.x, y: state.y });
+    Body.setAngle(animal.physics, state.angle);
+    Body.setVelocity(animal.physics, { x: state.vx, y: state.vy });
+    Body.setAngularVelocity(animal.physics, state.angularVelocity);
+    Sleeping.set(animal.physics, state.sleeping);
+    animal.x = state.x;
+    animal.y = state.y;
+    animal.angle = state.angle;
+    animal.vx = state.vx;
+    animal.vy = state.vy;
+    animal.angularVelocity = state.angularVelocity;
+    animal.fallen = state.fallen;
+    animal.grounded = state.sleeping;
+  }
 }
 
 function applyOnlineState({ senderNumber, data }) {
@@ -700,7 +810,7 @@ function applyOnlineState({ senderNumber, data }) {
     return;
   }
 
-  bodies = data.bodies.map((body) => ({ ...body }));
+  applyBodySnapshots(data.bodies);
   score = data.score;
   animalIndex = data.turn;
   currentPlayerNumber = data.currentPlayerNumber;
@@ -731,7 +841,19 @@ function publishSnapshot(force = false) {
   if (!photonClient?.room?.isMasterClient || !onlineMatchId) return;
   const snapshot = {
     matchId: onlineMatchId,
-    bodies,
+    bodies: bodies.map((animal) => ({
+      kind: animal.kind,
+      x: animal.physics.position.x,
+      y: animal.physics.position.y,
+      width: animal.width,
+      height: animal.height,
+      angle: animal.physics.angle,
+      vx: animal.physics.velocity.x,
+      vy: animal.physics.velocity.y,
+      angularVelocity: animal.physics.angularVelocity,
+      fallen: animal.fallen,
+      sleeping: animal.physics.isSleeping,
+    })),
     score,
     turn: animalIndex,
     currentPlayerNumber,
