@@ -41,3 +41,85 @@ filterButtons.forEach((button) => {
 sortSelect.addEventListener("change", updateProjects);
 
 updateProjects();
+
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+if (finePointer) {
+  document.body.classList.add("has-fine-pointer");
+
+  const cursorDot = document.createElement("span");
+  const cursorRing = document.createElement("span");
+  cursorDot.className = "cursor-dot";
+  cursorRing.className = "cursor-ring";
+  document.body.append(cursorDot, cursorRing);
+
+  let mouseX = -100;
+  let mouseY = -100;
+  let ringX = mouseX;
+  let ringY = mouseY;
+
+  window.addEventListener("pointermove", (event) => {
+    mouseX = event.clientX;
+    mouseY = event.clientY;
+    cursorDot.style.opacity = "1";
+    cursorRing.style.opacity = "1";
+    cursorDot.style.left = `${mouseX}px`;
+    cursorDot.style.top = `${mouseY}px`;
+  });
+
+  function animateCursor() {
+    ringX += (mouseX - ringX) * 0.16;
+    ringY += (mouseY - ringY) * 0.16;
+    cursorRing.style.left = `${ringX}px`;
+    cursorRing.style.top = `${ringY}px`;
+    window.requestAnimationFrame(animateCursor);
+  }
+
+  animateCursor();
+
+  document.querySelectorAll("a, button, select").forEach((control) => {
+    control.addEventListener("pointerenter", () => cursorRing.classList.add("is-hovering"));
+    control.addEventListener("pointerleave", () => cursorRing.classList.remove("is-hovering"));
+  });
+}
+
+const hero = document.querySelector(".hero");
+
+if (hero && finePointer && !prefersReducedMotion) {
+  hero.addEventListener("pointermove", (event) => {
+    const bounds = hero.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
+    const y = ((event.clientY - bounds.top) / bounds.height - 0.5) * 2;
+    hero.style.setProperty("--hero-x", `${(x * 8).toFixed(2)}px`);
+    hero.style.setProperty("--hero-y", `${(y * 8).toFixed(2)}px`);
+    hero.style.setProperty("--sun-x", `${(x * -12).toFixed(2)}px`);
+    hero.style.setProperty("--sun-y", `${(y * -12).toFixed(2)}px`);
+  });
+
+  hero.addEventListener("pointerleave", () => {
+    hero.style.setProperty("--hero-x", "0");
+    hero.style.setProperty("--hero-y", "0");
+    hero.style.setProperty("--sun-x", "0");
+    hero.style.setProperty("--sun-y", "0");
+  });
+}
+
+if (!prefersReducedMotion && finePointer) {
+  document.querySelectorAll(".project-card").forEach((card) => {
+    card.addEventListener("pointermove", (event) => {
+      const bounds = card.getBoundingClientRect();
+      const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+      const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+      card.style.setProperty("--card-rx", `${(-y * 4).toFixed(2)}deg`);
+      card.style.setProperty("--card-ry", `${(x * 5).toFixed(2)}deg`);
+      card.style.setProperty("--card-y", "-2px");
+    });
+
+    card.addEventListener("pointerleave", () => {
+      card.style.setProperty("--card-rx", "0deg");
+      card.style.setProperty("--card-ry", "0deg");
+      card.style.setProperty("--card-y", "0");
+    });
+  });
+}
